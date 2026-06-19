@@ -1,0 +1,111 @@
+# v4: возвращаем thinking, но с агрессивным anti-loop и коротким чанком.
+#
+# Что было в v3 (см. предыдущий прогон):
+#   - chunk_001: ~9 идеальных findings, всё ок, ~15 сек на чанк.
+#   - chunk_000/002: упёрлись в max_tokens (даже 4096), JSON обрезан.
+#     Парсер _repair_truncated_findings_json вытаскивал по 3-6 findings,
+#     но всё равно теряли последние 1-3.
+#   - reasoning поле пустое — выключали thinking. А ради него весь проект.
+#
+# Что меняем в v4:
+#   1. enable_thinking: true — возвращаем `<think>...`. Главная фишка judge'а.
+#   2. repetition_penalty: 1.25 — сильнее v3, гарантированно режет loop'ы.
+#   3. frequency_penalty: 0.6, presence_penalty: 0.4 — тоже сильнее.
+#   4. temperature: 0.3 (было 0.2) — чуть больше энтропии, помогает не залипать.
+#   5. top_p: 0.85 (было 0.9) — чуть уже nucleus.
+#   6. max_tokens: 6000 — нужно reasoning (~3K) + JSON (~2K).
+#   7. Чанк сокращён до 2500 chars через --max-chars 2500 (передавать с CLI,
+#      override settings.JUDGE_MAX_INPUT_CHARS=4000). Меньше материала =
+#      короче reasoning = меньше шанс loop'а.
+#   8. response_format json_object — сохраняем grammar constraint.
+#
+# Если v4 опять зацикливается на каком-то чанке — это уже фундаментальное
+# ограничение Q4-кванта на длинных задачах. План B: перейти на больший квант
+# (Q5_K_M = 6.3 GB вместо 5.5) или другую модель (GPT-OSS-20B).
+
+version: v4
+name: transcription_review
+
+model_hints:
+  temperature: 0.3                 # чуть больше энтропии — помогает не залипать
+  max_tokens: 24000                # 24K на reasoning+JSON (ctx=32K q8_0 KV)
+  enable_thinking: true            # главное: видим как модель думает
+  top_p: 0.85
+  frequency_penalty: 0.6
+  presence_penalty: 0.4
+  repetition_penalty: 1.25         # агрессивный anti-loop
+  response_format:
+    type: json_object
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по машинному обучению,
+  глубокому обучению и рекомендательным системам. Найди ошибки распознавания в
+  ASR-фрагменте и классифицируй их по 4 типам:
+
+  1. terminology — технический термин распознан неверно.
+     Примеры: "бачком" → "batch norm", "грейдент" → "градиент",
+              "флэт" → "flatten", "линер" → "linear", "вниз" → "MNIST",
+              "чебешная" → "чёрно-белая", "свм" → "SVM", "торч" → "PyTorch".
+
+  2. hallucination — слова, которых не было в речи, либо loop ASR-модели
+     (повтор фразы 3+ раз).
+
+  3. grammar — оборванное предложение, потерян падеж/число/род. НЕ маркируй
+     устную речь ("ну", "вот") — это норма для лекций.
+
+  4. gap — пропущены слова, обрыв смысла.
+
+  ПРАВИЛА:
+   - evidence — точная цитата из транскрипции, 1-12 слов.
+   - suggestion — правильный вариант или "".
+   - severity: high / medium / low.
+   - confidence ∈ [0.0, 1.0].
+   - explanation — ОДНА фраза до 80 символов, БЕЗ повторов фраз.
+   - До 10 findings на чанк (приоритет — high severity terminology).
+   - Не дублируй одинаковые ошибки.
+
+  ВНУТРЕННЕЕ РАЗМЫШЛЕНИЕ:
+   - Внутри `<think>...</think>` сначала просмотри фрагмент, отметь
+     подозрительные места, сформулируй ошибки. КРАТКО — без многократных
+     повторов "Wait, X → X? Maybe X → X?". Если не уверен в коррекции — оставь
+     suggestion="".
+   - НЕ повторяй один и тот же кандидат на ошибку дважды.
+   - Закрой `</think>` и СРАЗУ выдай JSON.
+
+  ВЫХОД ПОСЛЕ `</think>` — ТОЛЬКО JSON, без markdown, без комментариев:
+
+  {{
+    "findings": [
+      {{
+        "error_type": "terminology",
+        "severity": "high",
+        "evidence": "точная цитата",
+        "suggestion": "правильный вариант",
+        "confidence": 0.9,
+        "explanation": "короткая фраза"
+      }}
+    ]
+  }}
+
+  Если ошибок нет — `{{"findings": []}}`.
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Верни JSON.

@@ -1,0 +1,713 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Judge eval — v11</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa;
+  max-width: 1400px; margin: 0 auto;
+}
+h1 { margin: 0 0 8px; font-size: 24px; }
+h2.item-title {
+  margin: 32px 0 16px; padding: 12px 16px;
+  background: #1f2937; color: #fff; border-radius: 8px;
+  font-size: 16px; display: flex; align-items: center; gap: 12px;
+}
+.model-tag {
+  background: #3b82f6; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.item-summary {
+  margin-left: auto; opacity: 0.7; font-size: 13px; font-weight: 400;
+}
+.meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; margin: 16px 0 24px;
+}
+.card {
+  background: #fff; border-radius: 8px; padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.card-title { font-weight: 600; margin-bottom: 12px; color: #1f2937; }
+.card-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats b { font-size: 18px; }
+.card-stats span { font-size: 11px; color: #6b7280; }
+.card-stats .bad b { color: #ef4444; }
+.card-types { font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.chunk {
+  background: #fff; border-radius: 8px; margin-bottom: 10px;
+  padding: 12px 14px; border-left: 4px solid #e5e7eb;
+}
+.chunk-clean { border-left-color: #22c55e; }
+.chunk-ok { border-left-color: #3b82f6; }
+.chunk-warn { border-left-color: #ef4444; background: #fef2f2; }
+.chunk-header {
+  display: flex; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 8px;
+}
+.chunk-num { font-weight: 700; font-size: 13px; color: #6b7280; }
+.findings-count {
+  background: #f3f4f6; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.elapsed { color: #9ca3af; font-size: 11px; }
+.tps {
+  background: #ede9fe; color: #6d28d9;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tokens {
+  color: #6b7280; font-size: 11px; font-family: monospace;
+}
+.stage-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin: 4px 0 10px; padding: 6px 8px;
+  background: #f9fafb; border-radius: 4px;
+  font-size: 11px; font-family: 'SF Mono', Menlo, monospace;
+}
+.stage {
+  padding: 2px 8px; border-radius: 4px;
+  background: #fff; border: 1px solid #e5e7eb;
+  color: #374151;
+}
+.stage b { font-weight: 600; margin-right: 4px; text-transform: uppercase;
+           letter-spacing: 0.4px; font-size: 10px; }
+.stage-input b   { color: #2563eb; }
+.stage-reasoning b { color: #7c3aed; }
+.stage-output b  { color: #059669; }
+.stage-tps { color: #6b7280; margin-left: 4px; font-size: 10px; }
+.stage-row-corpus {
+  display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px;
+  font-size: 11px;
+}
+.stage-row-corpus > div { display: flex; flex-direction: column; }
+.stage-row-corpus b { font-size: 14px; font-family: 'SF Mono', monospace; }
+.stage-row-corpus span { font-size: 10px; color: #6b7280;
+                          text-transform: uppercase; letter-spacing: 0.4px; }
+.parse-error {
+  background: #fee2e2; color: #991b1b;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-family: monospace;
+}
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.empty-chip { background: #f3f4f6; color: #9ca3af; }
+.chunk-text-preview {
+  background: #f9fafb; padding: 8px 10px; border-radius: 4px;
+  font-size: 12px; color: #4b5563; margin-bottom: 10px;
+  font-style: italic; line-height: 1.5;
+}
+table.findings {
+  border-collapse: collapse; width: 100%; margin: 6px 0;
+  font-size: 12px; background: #fff;
+}
+table.findings th, table.findings td {
+  border: 1px solid #e5e7eb; padding: 6px 10px;
+  text-align: left; vertical-align: top;
+}
+table.findings th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.evidence code {
+  background: #fef3c7; padding: 2px 5px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 12px;
+  color: #92400e; white-space: pre-wrap;
+}
+.suggestion {
+  color: #047857; font-weight: 500;
+}
+.conf { text-align: right; font-family: monospace; }
+.expl { color: #4b5563; font-size: 11px; }
+.empty { color: #9ca3af; font-style: italic; }
+details { margin-top: 8px; }
+details summary {
+  cursor: pointer; padding: 4px 8px; background: #f3f4f6;
+  border-radius: 4px; font-size: 12px; color: #4b5563;
+  user-select: none;
+}
+details[open] summary { background: #e5e7eb; }
+details pre {
+  background: #1f2937; color: #e5e7eb; padding: 12px;
+  border-radius: 4px; margin-top: 6px;
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 400px; overflow-y: auto;
+}
+table.candidates {
+  border-collapse: collapse; width: 100%; margin-top: 8px;
+  font-size: 11px; background: #fff;
+}
+table.candidates th, table.candidates td {
+  border: 1px solid #e5e7eb; padding: 4px 8px;
+  vertical-align: middle;
+}
+table.candidates th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+table.candidates tr.candidate-keep td { background: #ecfdf5; }
+table.candidates tr.candidate-drop td { background: #f9fafb; color: #6b7280; }
+table.candidates code {
+  background: #fef3c7; padding: 1px 4px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px;
+  color: #92400e;
+}
+.analysis-summary {
+  margin-top: 8px; padding: 6px 10px;
+  background: #f3f4f6; border-radius: 4px;
+  font-size: 12px; color: #4b5563;
+}
+.qscore-row {
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 0; margin-bottom: 8px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+.qscore { display: flex; flex-direction: column; align-items: center; }
+.qscore-value {
+  font-size: 38px; font-weight: 800; line-height: 1;
+  font-family: 'SF Mono', Menlo, monospace;
+}
+.qscore-label {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.5px; margin-top: 2px;
+}
+.qscore-supporting {
+  display: flex; gap: 14px;
+}
+.qscore-supporting > div {
+  display: flex; flex-direction: column; align-items: flex-start;
+}
+.qscore-supporting b { font-size: 16px; }
+.qscore-supporting span {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+section.comparison {
+  background: #fff; border-radius: 8px; padding: 16px;
+  margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+section.comparison h2 { margin: 0 0 8px; }
+table.leaderboard {
+  border-collapse: collapse; width: 100%; margin-top: 12px;
+  font-size: 13px;
+}
+table.leaderboard th, table.leaderboard td {
+  border: 1px solid #e5e7eb; padding: 8px 12px;
+  text-align: center;
+}
+table.leaderboard th {
+  background: #f9fafb; font-weight: 600;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+table.leaderboard td.rank { font-size: 18px; }
+table.leaderboard td.asr-name {
+  text-align: left; font-weight: 600; font-family: 'SF Mono', monospace;
+}
+table.leaderboard td.qscore-cell {
+  font-size: 18px; font-weight: 800;
+}
+</style></head><body>
+<h1>LLM-Judge Eval Report</h1>
+<p class="meta">
+  <b>Generated:</b> 2026-05-15T22:42:12.393239+00:00<br>
+  <b>Models:</b> qwen3-asr-1.7b ·
+  <b>Prompt:</b> v11 ·
+  <b>Items:</b> 1 ·
+  <b>Chunks:</b> 1 (1 с findings) ·
+  <b>Total findings:</b> 5
+</p>
+<p class='meta'>JSONL sidecars (полный сырой output модели): <code>C:\Users\petrc\OneDrive\Мага\Годовой проект\STT_RAG_HSE_1Y_MAG\data\eval\results\judge_cnn_v11_smoke_20260515_224131.jsonl</code></p>
+
+
+
+<div class="cards">
+        <div class="card">
+          <div class="card-title">qwen3-asr-1.7b</div>
+          <div class="qscore-row">
+            <div class="qscore" style="color:#84cc16">
+              <span class="qscore-value">74</span>
+              <span class="qscore-label">Q-Score / 100</span>
+            </div>
+            <div class="qscore-supporting">
+              <div><b>3.25</b><span title="severity-weighted findings per 1000 chars">WED</span></div>
+              <div><b>1.35</b><span title="raw findings per 1000 chars">err/1k</span></div>
+              <div><b>3,693</b><span>chars</span></div>
+            </div>
+          </div>
+          <div class="card-stats">
+            <div><b>1</b><span>chunks</span></div>
+            <div><b>5</b><span>findings</span></div>
+            <div><b>5.00</b><span>per chunk</span></div>
+            <div class="">
+              <b>0.0%</b><span>parse err</span>
+            </div>
+            <div><b>40.2s</b><span>avg/chunk</span></div>
+            <div title="output decode rate">
+              <b>82.7</b><span>tok/s</span>
+            </div>
+          </div>
+          <div class="card-types">
+            <span style="color:#3b82f6">
+              terminology: <b>2</b>
+              (density 0.54)</span>
+            <span style="color:#ef4444">
+              hallucination: <b>3</b>
+              (density 0.81)</span>
+            <span style="color:#f59e0b">
+              grammar: <b>0</b>
+              (density 0.00)</span>
+            <span style="color:#8b5cf6">
+              gap: <b>0</b>
+              (density 0.00)</span>
+          </div>
+          <div class="stage-row-corpus" title="median tokens per chunk + speeds">
+            <div><b>2067</b><span>median input</span></div>
+            <div><b>2237</b><span>median reasoning</span></div>
+            <div><b>1091</b><span>median output</span></div>
+            <div><b>2240</b><span>prefill t/s</span></div>
+            <div><b>87.4</b><span>decode t/s</span></div>
+          </div>
+        </div></div>
+
+
+        <section class="item">
+          <h2 class="item-title">
+            <span class="model-tag">qwen3-asr-1.7b</span>
+            cnn_qwen3_full
+            <span class="item-summary">1 chunks · 5 findings</span>
+          </h2>
+          <div class="chunks">
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#000</span>
+        <span class="findings-count">5 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">40.2s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 2</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 3</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 2,067t <span class="stage-tps" title="prefill speed">@ 2240 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 2,237t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 87 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 1,091t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 87 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">Всем привет! У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом. Так, этого не надо открить файлик и начнем. Значит, я не знаю, если у нас в живых представители мэрии Авида. это вам я все разошлю в каналчик сегодня тоже …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>линейр</code></td>
+          <td class="suggestion">nn.Linear</td>
+          <td class="conf">0.90</td>
+          <td class="expl">Термин искажен, контекст PyTorch.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>бэкпроб</code></td>
+          <td class="suggestion">Backpropagation</td>
+          <td class="conf">0.90</td>
+          <td class="expl">Термин искажен, контекст обучения нейросетей.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>порогечек подопущен</code></td>
+          <td class="suggestion">Порог сданных</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Явная ошибка ASR, искажает смысл.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>мэрия Авида</code></td>
+          <td class="suggestion">Представители Авито</td>
+          <td class="conf">0.80</td>
+          <td class="expl">Искажение названия компании.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>Болеет Wi-Fi</code></td>
+          <td class="suggestion">Wi-Fi работает нестабильно</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Очевидная ошибка распознавания речи.</td>
+        </tr></tbody>
+    </table>
+      
+      <details class="analysis" open>
+        <summary>🔬 SGR Analysis: 10 candidates → 5 findings</summary>
+        <table class="candidates">
+          <thead>
+            <tr>
+              <th>keep</th><th>evidence (кандидат)</th>
+              <th>my_guess</th><th>whitelist?</th>
+              <th>literary?</th><th>conf</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>ВШЭ</code></td>
+              <td>Высшая школа экономики</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>Авито</code></td>
+              <td>Avito company</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>линейр</code></td>
+              <td>nn.Linear (PyTorch)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.90</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>бэкпроб</code></td>
+              <td>Backpropagation</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.90</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>порогечек подопущен</code></td>
+              <td>Threshold lowered / порог сданных</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.85</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>мэрия Авида</code></td>
+              <td>Представители Авито (ASR error)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.80</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>сивишки</code></td>
+              <td>Computer Vision tasks (slang)</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.75</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>ну как бы</code></td>
+              <td>Hesitation filler</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.90</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>Болеет Wi-Fi</code></td>
+              <td>Wi-Fi работает нестабильно</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>емеля</code></td>
+              <td>Course name (ASR hallucination)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.60</td>
+            </tr></tbody>
+        </table>
+        <p class="analysis-summary">📝 <i>Вводная часть лекции о домашней работе по ML/DL в ВШЭ с упоминанием партнеров (Авито) и техническими деталями (PyTorch), содержит множественные ASR-ошибки и сленг.</i></p>
+      </details>
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (6710 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Lecturer:** Vyacheslav.
+    *   **Audience:** Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Constraint 1 (Reasoning):** Max 500 words. One pass. No loops (&quot;Wait, X? Maybe Y?&quot;). Direct JSON filling.
+    *   **Constraint 2 (Whitelist):** Specific universities, companies, tools, PyTorch layers, platforms, datasets allowed as `is_in_whitelist=true`.
+    *   **Constraint 3 (Literary Devices):** Mark colloquialisms/pauses as `is_literary_device=true`.
+    *   **Constraint 4 (Errors):** Detect terminology errors, hallucinations (ASR loops), grammar issues, gaps.
+    *   **Output Format:** JSON with `analysis.candidates`, `analysis.summary`, `findings`.
+    *   **Logic:** `keep_as_finding=true` iff `is_in_whitelist=false` AND `is_literary_device=false` AND `confidence &gt;= 0.7`.
+
+2.  **Analyze the Input Text (Transcription):**
+    *   **Context:** Lecture intro, homework assignment details (HSE).
+    *   **Key Entities:** HSE (&quot;вышка&quot;), Avito (&quot;Авито&quot;, &quot;мэрия Авида&quot; - likely ASR error for &quot;представители мэрии Авито&quot; or similar), T-Bank mentioned in prompt context but not here, PyTorch terms (linear, conv, backprop), Homework levels (easy, mid, hard).
+    *   **ASR Issues:** &quot;Wi-Fi&quot;, &quot;Болеет он переменным образом&quot; (likely &quot;Wi-Fi работает нестабильно&quot;), &quot;мэрия Авида&quot; (Avito?), &quot;порогечек подопущен&quot; (порог сданных?), &quot;Лена&quot;, &quot;емеля&quot; (Emelya? Course name?), &quot;хейтили&quot; (hated), &quot;сивишки&quot; (CV/CV tasks?).
+    *   **Whitelist Candidates:** ВШЭ, Авито, PyTorch terms (nn.Linear, Conv2d, etc. - though text says &quot;линейр&quot;, &quot;свёрток&quot;), Telegram (&quot;каналчик&quot;), GitHub/GitLab not mentioned but implied context.
+    *   **Literary Devices:** &quot;ну как бы&quot;, &quot;короче&quot;, &quot;знаете что&quot;, &quot;спойлер&quot; (not present), pauses (&quot;ну, вот&quot;).
+    *   **Errors:** &quot;мэрия Авида&quot; (terminology/hallucination?), &quot;порогечек подопущен&quot; (hallucination/ASR error), &quot;емеля&quot; (hallucination?), &quot;сивишки&quot; (slang for CV?).
+
+3.  **Drafting Reasoning:**
+    *   Scan for entities.
+    *   Identify ASR errors (&quot;Болеет Wi-Fi&quot;, &quot;мэрия Авида&quot;).
+    *   Identify Whitelist items (ВШЭ, Авито).
+    *   Identify Literary devices (&quot;ну как бы&quot;, &quot;короче&quot;).
+    *   Check confidence for findings.
+
+4.  **Constructing JSON:**
+    *   `candidates`: List of potential entities/errors with metadata.
+    *   `summary`: Brief overview of the chunk (Homework assignment intro).
+    *   `findings`: Only high-confidence, non-whitelist, non-literary items (likely ASR errors or specific technical terms if not whitelisted).
+
+5.  **Refining Candidates:**
+    *   &quot;ВШЭ&quot; -&gt; Whitelist.
+    *   &quot;Авито&quot; -&gt; Whitelist.
+    *   &quot;линейр&quot; -&gt; Terminology error (Linear).
+    *   &quot;свёрток&quot; -&gt; Whitelist (Conv).
+    *   &quot;бэкпроб&quot; -&gt; Terminology error (Backprop).
+    *   &quot;порогечек подопущен&quot; -&gt; Hallucination/ASR error.
+    *   &quot;мэрия Авида&quot; -&gt; Terminology/Hallucination (Avito).
+    *   &quot;емеля&quot; -&gt; Hallucination (Course name?).
+    *   &quot;сивишки&quot; -&gt; Literary/Jargon (CV tasks).
+
+6.  **Finalizing JSON Structure:**
+    *   Ensure `keep_as_finding` logic is applied correctly.
+    *   Keep reasoning under 500 words.
+
+7.  **Execution:**
+    *   Write reasoning quickly.
+    *   Build JSON.
+
+*Self-Correction on Reasoning:* The prompt says &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot; (One pass, list candidates one line each). I need to make sure the reasoning section is concise and follows the instruction.
+
+*Whitelist Check:*
+Universities: ВШЭ (Yes).
+Companies: Авито (Yes).
+Tools: PyTorch terms (linear, conv, backprop are concepts, but &quot;линейр&quot; is misspelled).
+Literary: &quot;ну как бы&quot;, &quot;короче&quot;.
+
+*Error Check:*
+1. Terminology: &quot;линейр&quot; -&gt; Linear. &quot;бэкпроб&quot; -&gt; Backprop.
+2. Hallucination/ASR: &quot;Болеет Wi-Fi&quot;, &quot;мэрия Авида&quot;, &quot;порогечек подопущен&quot;, &quot;емеля&quot;.
+3. Grammar/Gap: None obvious.
+
+*Finding Logic:* `keep_as_finding=true` if NOT whitelist AND NOT literary AND confidence &gt;= 0.7.
+So &quot;ВШЭ&quot; -&gt; keep=false (whitelist).
+&quot;Авито&quot; -&gt; keep=false (whitelist).
+&quot;линейр&quot; -&gt; keep=true (terminology error, not whitelist).
+&quot;бэкпроб&quot; -&gt; keep=true (terminology error, not whitelist).
+&quot;порогечек подопущен&quot; -&gt; keep=true (hallucination/ASR error).
+
+Let&#x27;s assemble.
+
+*Reasoning Draft:*
+Chunk is intro to homework assignment. ASR errors prominent (&quot;Болеет Wi-Fi&quot;, &quot;мэрия Авида&quot;). Whitelist entities: ВШЭ, Авито. Technical terms misspelled: &quot;линейр&quot; (Linear), &quot;бэкпроб&quot; (Backprop). Slang/Jargon: &quot;сивишки&quot; (CV tasks). Literary pauses: &quot;ну как бы&quot;, &quot;короче&quot;. ASR hallucinations: &quot;порогечек подопущен&quot;, &quot;емеля&quot;. Confidence high on ASR errors.
+
+*JSON Construction:*
+Candidates list needs `evidence`, `my_guess`, `is_in_whitelist`, `is_literary_device`, `confidence_estimate`, `keep_as_finding`.
+
+Let&#x27;s finalize the JSON content.
+Reasoning limit: 500 words.
+Max 12 candidates.
+
+*Wait, one detail:* &quot;мэрия Авида&quot; -&gt; likely &quot;представители Авито&quot;. &quot;Авито&quot; is whitelist, but &quot;мэрия Авида&quot; is an error. I should mark the phrase as error but note Avito is whitelist.
+Actually, the instruction says `is_in_whitelist=true` for companies like Avito. So if I extract &quot;Авито&quot;, it&#x27;s whitelist. If I extract &quot;мэрия Авида&quot;, it&#x27;s likely a terminology error + whitelist entity mixed. I will treat &quot;мэрия Авида&quot; as an error (terminology) but note the whitelist entity inside.
+Better to split: Candidate 1: &quot;ВШЭ&quot; (Whitelist). Candidate 2: &quot;Авито&quot; (Whitelist). Candidate 3: &quot;линейр&quot; (Terminology). Candidate 4: &quot;бэкпроб&quot; (Terminology). Candidate 5: &quot;порогечек подопущен&quot; (Hallucination).
+
+Let&#x27;s write the reasoning first.
+Reasoning:
+Chunk describes homework policy at HSE. ASR quality varies (&quot;Болеет Wi-Fi&quot;). Key entities: ВШЭ, Авито (Whitelist). Technical terms misspelled: &quot;линейр&quot; -&gt; Linear, &quot;бэкпроб&quot; -&gt; Backprop. Slang: &quot;сивишки&quot; (CV tasks). Literary markers: &quot;ну как бы&quot;, &quot;короче&quot;. ASR hallucinations: &quot;порогечек подопущен&quot;, &quot;емеля&quot;. Confidence high on technical errors and ASR glitches.
+
+Now JSON.
+Candidates:
+1. ВШЭ -&gt; whitelist true.
+2. Авито -&gt; whitelist true.
+3. линейр -&gt; terminology error, keep=true.
+4. бэкпроб -&gt; terminology error, keep=true.
+5. порогечек подопущен -&gt; hallucination, keep=true.
+6. мэрия Авида -&gt; terminology error (Avito is whitelist), keep=false (due to whitelist entity presence? Or treat as error). Let&#x27;s mark &quot;мэрия Авида&quot; as terminology error but since Avito is whitelist, maybe `is_in_whitelist` for the entity part. I will mark the phrase as error but note Avito.
+Actually, simpler: Extract &quot;Авито&quot; separately.
+Let&#x27;s stick to clear entities/errors.
+
+Final check on constraints:
+Reasoning max 500 words.
+JSON structure correct.
+`keep_as_finding` logic correct.
+
+Let&#x27;s go.cw</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (3792 chars)</summary>
+        <pre>{
+  &quot;analysis&quot;: {
+    &quot;candidates&quot;: [
+      {
+        &quot;evidence&quot;: &quot;ВШЭ&quot;,
+        &quot;my_guess&quot;: &quot;Высшая школа экономики&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;Авито&quot;,
+        &quot;my_guess&quot;: &quot;Avito company&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;линейр&quot;,
+        &quot;my_guess&quot;: &quot;nn.Linear (PyTorch)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.9,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;бэкпроб&quot;,
+        &quot;my_guess&quot;: &quot;Backpropagation&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.9,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;порогечек подопущен&quot;,
+        &quot;my_guess&quot;: &quot;Threshold lowered / порог сданных&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.85,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;мэрия Авида&quot;,
+        &quot;my_guess&quot;: &quot;Представители Авито (ASR error)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.8,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;сивишки&quot;,
+        &quot;my_guess&quot;: &quot;Computer Vision tasks (slang)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.75,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;ну как бы&quot;,
+        &quot;my_guess&quot;: &quot;Hesitation filler&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.9,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;Болеет Wi-Fi&quot;,
+        &quot;my_guess&quot;: &quot;Wi-Fi работает нестабильно&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;емеля&quot;,
+        &quot;my_guess&quot;: &quot;Course name (ASR hallucination)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.6,
+        &quot;keep_as_finding&quot;: false
+      }
+    ],
+    &quot;summary&quot;: &quot;Вводная часть лекции о домашней работе по ML/DL в ВШЭ с упоминанием партнеров (Авито) и техническими деталями (PyTorch), содержит множественные ASR-ошибки и сленг.&quot;
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;линейр&quot;,
+      &quot;suggestion&quot;: &quot;nn.Linear&quot;
+    ,
+    &quot;confidence&quot;: 0.9,
+    &quot;explanation&quot;: &quot;Термин искажен, контекст PyTorch.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;бэкпроб&quot;,
+      &quot;suggestion&quot;: &quot;Backpropagation&quot;
+    ,
+    &quot;confidence&quot;: 0.9,
+    &quot;explanation&quot;: &quot;Термин искажен, контекст обучения нейросетей.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;порогечек подопущен&quot;,
+      &quot;suggestion&quot;: &quot;Порог сданных&quot;
+    ,
+    &quot;confidence&quot;: 0.85,
+    &quot;explanation&quot;: &quot;Явная ошибка ASR, искажает смысл.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;мэрия Авида&quot;,
+      &quot;suggestion&quot;: &quot;Представители Авито&quot;
+    ,
+    &quot;confidence&quot;: 0.8,
+    &quot;explanation&quot;: &quot;Искажение названия компании.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;Болеет Wi-Fi&quot;,
+      &quot;suggestion&quot;: &quot;Wi-Fi работает нестабильно&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Очевидная ошибка распознавания речи.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3693 chars)</summary>
+        <pre>Всем привет! У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом. Так, этого не надо открить файлик и начнем. Значит, я не знаю, если у нас в живых представители мэрии Авида. это вам я все разошлю в каналчик сегодня тоже представители искусственного интеллекта на всякий случай я действительно несколько зафокусился с домашками говорил, что выложу их сразу выложил на две недели позже поэтому хорошая новость в том, что порожечек подопущен на самом деле он еще опущен потому что мы с Леной поговорили и вспомнили про то, что ну точнее как я вспомнил она это знала очевидно Что у вас параллельно еще курс эмеля, и там тоже домашек многовато. Вас хочет составить в живых, вот. Ну и две недели как бы тоже срок не маленький, поэтому порог на десятку по домашке уронен до тридцати баллов. При этом, поскольку я окончательно не в состоянии понять, какие домашки выдавать, чтобы вам понравилось, ну разным людям разные домашки нравятся, это нормальная история. Я, соответственно, разделил их на три чекпоинта. На каждый чекпоинт там либо две, либо три домашки. Вот любую выбирайте, которая вам нравится. Там в названии подписано easy, mid и hard. Вот easy - это будут простенькие домашки, mid - это ну сайд, hard - это вот типа если вы прям хотите пожикачу пойти. В них разные количество баллов. Тридцать - это суммарно за три чекпоинта. Вот, тридцать - это суммарно за. три чекпоинта максимум, который на данный момент реализуется, это шестьдесят, даже больше шестьдесят это до бонусов, которые там еще есть, но здесь вам хотя бы половинку надо сделать тридцать можно набрать вне зависимости от сложности мне правда все равно какие домашки вы решаете хоть какие-нибудь решите пожалуйста вот ну как водится значит там одна домашка это либо вектор проб, либо линейр вторая домашка это какая-нибудь из свёрток либо бэкпроб, и третья домашка это на тексты. То есть вот мы как бы три такие темы потрогаем. Авито на первый модуль достанется абсолютно те же правила. Возможно, я докину домашек новых, прикольненьких, но гарантировать я не могу. Хватит ли мне здоровья доделать две домашки? Вот, если я доделаю, там будет одна на контраст. вторая на этот на ConvLSTM и ConvGRU, то есть если вы любитель сивишки, вам еще одна. Да, в теории можно будет сдать шесть домашек решенных наполовину. Будет ли это проще, не уверен. Есть у меня сомнения, что это будет проще. Первый мягкий дедлайн пятнадцатого февраля это две недели. Ну, чуть больше двух недель. Завтра будет две недели. Завтра улетает первое уведомление об этом. Значит, уведомления будут падать за неделю и за две недели до дедлайна. Мягкого. Жесткий еще на неделю позже. Авитовцы, я вам просто перешлю репу. Там все подробнейшим образом расписано. Не переживайте. Вам тоже можно сдать половину домашек из шести. В этом модуле. В следующем модуле я все еще надеюсь. что кто-нибудь скажет, что вам интересно послушать, пока ноль запросов. Вот. Можно миксовать по уровням между домашками, то есть если в какой-то момент backprop, кстати, специально можно сдать и в первый, и во второй дедлайн. Очень советую всем посмотреть backprop. Это hard домашка, но если вы правда хотите разобраться, напишите backprop руками лучше, чем это вы не разберетесь никак. Это я вам обещаю. Вот. Да. Звучит easy, я знаю, я я только кажется душнилый, а так у меня на курсе дофига десяток, вот, да. Чё ещё лучше взять для понимания? Мне очень нравится домашка по елло, потому что вас там руками елло заставляют писать, ну в смысле я заставляю, там разраб домашки я, но типа в прошлом году её некоторые захейтили, потому что она была очередной домашкой по компьютерам. нузрению, а сейчас типа тексты на хайпе. Хотя ну не знаю, как бы на мой вкус, чё.</pre>
+      </details>
+    </div></div>
+        </section>
+
+</body></html>

@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-05-15T12:49:11.869415+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 17,
+  "n_findings_total": 54,
+  "models": [
+    "vibevoice-bnb4"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v10"
+  ],
+  "overall_corpus": {
+    "vibevoice-bnb4": {
+      "n_chunks": 17,
+      "n_chars_total": 132911,
+      "n_findings_total": 54,
+      "weighted_severity_total": 103.0,
+      "judge_quality_score": 93.8,
+      "weighted_error_density": 0.775,
+      "errors_per_1k_chars": 0.406,
+      "findings_per_chunk": 3.176,
+      "parse_error_rate": 0.118,
+      "elapsed_sec_total": 999.5,
+      "elapsed_sec_per_chunk": 58.8,
+      "prompt_tokens_total": 55664,
+      "completion_tokens_total": 92822,
+      "tokens_per_sec_corpus": 92.87,
+      "tokens_per_sec_chunk_avg": 92.74,
+      "density_terminology": 0.346,
+      "density_hallucination": 0.06,
+      "density_grammar": 0.0,
+      "density_gap": 0.0,
+      "count_terminology": 46,
+      "count_hallucination": 8,
+      "count_grammar": 0,
+      "count_gap": 0,
+      "sev_avg_terminology": 1.913,
+      "sev_avg_hallucination": 2.417,
+      "sev_avg_grammar": 0.0,
+      "sev_avg_gap": 0.0
+    }
+  },
+  "per_item": {
+    "vibevoice-bnb4": {
+      "lecture__cnn_vibevoice_full__cnn_vibevoic": {
+        "title": "cnn_vibevoice_full",
+        "asr_model": "vibevoice-bnb4",
+        "source_kind": "lecture",
+        "n_chunks": 17,
+        "n_chars": 132911,
+        "n_findings": 54,
+        "judge_quality_score": 93.8,
+        "weighted_error_density": 0.775,
+        "errors_per_1k_chars": 0.406,
+        "findings_per_chunk": 3.18,
+        "count_terminology": 46,
+        "count_hallucination": 8,
+        "count_grammar": 0,
+        "count_gap": 0
+      }
+    }
+  }
+}

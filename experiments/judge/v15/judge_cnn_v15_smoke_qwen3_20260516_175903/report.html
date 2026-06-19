@@ -1,0 +1,1969 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Judge eval — v15</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa;
+  max-width: 1400px; margin: 0 auto;
+}
+h1 { margin: 0 0 8px; font-size: 24px; }
+h2.item-title {
+  margin: 32px 0 16px; padding: 12px 16px;
+  background: #1f2937; color: #fff; border-radius: 8px;
+  font-size: 16px; display: flex; align-items: center; gap: 12px;
+}
+.model-tag {
+  background: #3b82f6; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.item-summary {
+  margin-left: auto; opacity: 0.7; font-size: 13px; font-weight: 400;
+}
+.meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; margin: 16px 0 24px;
+}
+.card {
+  background: #fff; border-radius: 8px; padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.card-title { font-weight: 600; margin-bottom: 12px; color: #1f2937; }
+.card-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats b { font-size: 18px; }
+.card-stats span { font-size: 11px; color: #6b7280; }
+.card-stats .bad b { color: #ef4444; }
+.card-types { font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.chunk {
+  background: #fff; border-radius: 8px; margin-bottom: 10px;
+  padding: 12px 14px; border-left: 4px solid #e5e7eb;
+}
+.chunk-clean { border-left-color: #22c55e; }
+.chunk-ok { border-left-color: #3b82f6; }
+.chunk-warn { border-left-color: #ef4444; background: #fef2f2; }
+.chunk-header {
+  display: flex; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 8px;
+}
+.chunk-num { font-weight: 700; font-size: 13px; color: #6b7280; }
+.findings-count {
+  background: #f3f4f6; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.elapsed { color: #9ca3af; font-size: 11px; }
+.tps {
+  background: #ede9fe; color: #6d28d9;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tokens {
+  color: #6b7280; font-size: 11px; font-family: monospace;
+}
+.stage-row {
+  display: flex; gap: 8px; flex-wrap: wrap;
+  margin: 4px 0 10px; padding: 6px 8px;
+  background: #f9fafb; border-radius: 4px;
+  font-size: 11px; font-family: 'SF Mono', Menlo, monospace;
+}
+.stage {
+  padding: 2px 8px; border-radius: 4px;
+  background: #fff; border: 1px solid #e5e7eb;
+  color: #374151;
+}
+.stage b { font-weight: 600; margin-right: 4px; text-transform: uppercase;
+           letter-spacing: 0.4px; font-size: 10px; }
+.stage-input b   { color: #2563eb; }
+.stage-reasoning b { color: #7c3aed; }
+.stage-output b  { color: #059669; }
+.stage-tps { color: #6b7280; margin-left: 4px; font-size: 10px; }
+.stage-row-corpus {
+  display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px;
+  font-size: 11px;
+}
+.stage-row-corpus > div { display: flex; flex-direction: column; }
+.stage-row-corpus b { font-size: 14px; font-family: 'SF Mono', monospace; }
+.stage-row-corpus span { font-size: 10px; color: #6b7280;
+                          text-transform: uppercase; letter-spacing: 0.4px; }
+.parse-error {
+  background: #fee2e2; color: #991b1b;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-family: monospace;
+}
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.empty-chip { background: #f3f4f6; color: #9ca3af; }
+.chunk-text-preview {
+  background: #f9fafb; padding: 8px 10px; border-radius: 4px;
+  font-size: 12px; color: #4b5563; margin-bottom: 10px;
+  font-style: italic; line-height: 1.5;
+}
+table.findings {
+  border-collapse: collapse; width: 100%; margin: 6px 0;
+  font-size: 12px; background: #fff;
+}
+table.findings th, table.findings td {
+  border: 1px solid #e5e7eb; padding: 6px 10px;
+  text-align: left; vertical-align: top;
+}
+table.findings th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.evidence code {
+  background: #fef3c7; padding: 2px 5px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 12px;
+  color: #92400e; white-space: pre-wrap;
+}
+.suggestion {
+  color: #047857; font-weight: 500;
+}
+.conf { text-align: right; font-family: monospace; }
+.expl { color: #4b5563; font-size: 11px; }
+.empty { color: #9ca3af; font-style: italic; }
+details { margin-top: 8px; }
+details summary {
+  cursor: pointer; padding: 4px 8px; background: #f3f4f6;
+  border-radius: 4px; font-size: 12px; color: #4b5563;
+  user-select: none;
+}
+details[open] summary { background: #e5e7eb; }
+details pre {
+  background: #1f2937; color: #e5e7eb; padding: 12px;
+  border-radius: 4px; margin-top: 6px;
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 400px; overflow-y: auto;
+}
+table.candidates {
+  border-collapse: collapse; width: 100%; margin-top: 8px;
+  font-size: 11px; background: #fff;
+}
+table.candidates th, table.candidates td {
+  border: 1px solid #e5e7eb; padding: 4px 8px;
+  vertical-align: middle;
+}
+table.candidates th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+table.candidates tr.candidate-keep td { background: #ecfdf5; }
+table.candidates tr.candidate-drop td { background: #f9fafb; color: #6b7280; }
+table.candidates code {
+  background: #fef3c7; padding: 1px 4px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px;
+  color: #92400e;
+}
+.analysis-summary {
+  margin-top: 8px; padding: 6px 10px;
+  background: #f3f4f6; border-radius: 4px;
+  font-size: 12px; color: #4b5563;
+}
+.qscore-row {
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 0; margin-bottom: 8px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+.qscore { display: flex; flex-direction: column; align-items: center; }
+.qscore-value {
+  font-size: 38px; font-weight: 800; line-height: 1;
+  font-family: 'SF Mono', Menlo, monospace;
+}
+.qscore-label {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.5px; margin-top: 2px;
+}
+.qscore-supporting {
+  display: flex; gap: 14px;
+}
+.qscore-supporting > div {
+  display: flex; flex-direction: column; align-items: flex-start;
+}
+.qscore-supporting b { font-size: 16px; }
+.qscore-supporting span {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+section.comparison {
+  background: #fff; border-radius: 8px; padding: 16px;
+  margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+section.comparison h2 { margin: 0 0 8px; }
+table.leaderboard {
+  border-collapse: collapse; width: 100%; margin-top: 12px;
+  font-size: 13px;
+}
+table.leaderboard th, table.leaderboard td {
+  border: 1px solid #e5e7eb; padding: 8px 12px;
+  text-align: center;
+}
+table.leaderboard th {
+  background: #f9fafb; font-weight: 600;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+table.leaderboard td.rank { font-size: 18px; }
+table.leaderboard td.asr-name {
+  text-align: left; font-weight: 600; font-family: 'SF Mono', monospace;
+}
+table.leaderboard td.qscore-cell {
+  font-size: 18px; font-weight: 800;
+}
+</style></head><body>
+<h1>LLM-Judge Eval Report</h1>
+<p class="meta">
+  <b>Generated:</b> 2026-05-16T17:59:03.696088+00:00<br>
+  <b>Models:</b> qwen3-asr-1.7b ·
+  <b>Prompt:</b> v15 ·
+  <b>Items:</b> 1 ·
+  <b>Chunks:</b> 6 (6 с findings) ·
+  <b>Total findings:</b> 30
+</p>
+<p class='meta'>JSONL sidecars (полный сырой output модели): <code>C:\Users\petrc\OneDrive\Мага\Годовой проект\STT_RAG_HSE_1Y_MAG\data\eval\results\judge_cnn_v15_smoke_qwen3_20260516_175404.jsonl</code></p>
+
+
+
+<div class="cards">
+        <div class="card">
+          <div class="card-title">qwen3-asr-1.7b</div>
+          <div class="qscore-row">
+            <div class="qscore" style="color:#84cc16">
+              <span class="qscore-value">76</span>
+              <span class="qscore-label">Q-Score / 100</span>
+            </div>
+            <div class="qscore-supporting">
+              <div><b>3.06</b><span title="severity-weighted findings per 1000 chars">WED</span></div>
+              <div><b>1.29</b><span title="raw findings per 1000 chars">err/1k</span></div>
+              <div><b>23,222</b><span>chars</span></div>
+            </div>
+          </div>
+          <div class="card-stats">
+            <div><b>6</b><span>chunks</span></div>
+            <div><b>30</b><span>findings</span></div>
+            <div><b>5.00</b><span>per chunk</span></div>
+            <div class="">
+              <b>0.0%</b><span>parse err</span>
+            </div>
+            <div><b>49.4s</b><span>avg/chunk</span></div>
+            <div title="output decode rate">
+              <b>92.6</b><span>tok/s</span>
+            </div>
+          </div>
+          <div class="card-types">
+            <span style="color:#3b82f6">
+              terminology: <b>20</b>
+              (density 0.86)</span>
+            <span style="color:#ef4444">
+              hallucination: <b>5</b>
+              (density 0.21)</span>
+            <span style="color:#f59e0b">
+              grammar: <b>4</b>
+              (density 0.17)</span>
+            <span style="color:#8b5cf6">
+              gap: <b>1</b>
+              (density 0.04)</span>
+          </div>
+          <div class="stage-row-corpus" title="median tokens per chunk + speeds">
+            <div><b>3387</b><span>median input</span></div>
+            <div><b>4358</b><span>median reasoning</span></div>
+            <div><b>146</b><span>median output</span></div>
+            <div><b>5899</b><span>prefill t/s</span></div>
+            <div><b>94.4</b><span>decode t/s</span></div>
+          </div>
+        </div></div>
+
+
+        <section class="item">
+          <h2 class="item-title">
+            <span class="model-tag">qwen3-asr-1.7b</span>
+            cnn_qwen3_full
+            <span class="item-summary">6 chunks · 30 findings</span>
+          </h2>
+          <div class="chunks">
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#000</span>
+        <span class="findings-count">8 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">55.1s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 6</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 2</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,303t <span class="stage-tps" title="prefill speed">@ 5400 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,116t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 90 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 742t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 90 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">Всем привет! У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом. Так, этого не надо открить файлик и начнем. Значит, я не знаю, если у нас в живых представители мэрии Авида. это вам я все разошлю в каналчик сегодня тоже …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом.</code></td>
+          <td class="suggestion">был он</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR error: &#x27;болеет&#x27; is not a standard term for Wi-Fi status, likely &#x27;был&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>представители мэрии Авида.</code></td>
+          <td class="suggestion">компании Авито</td>
+          <td class="conf">0.90</td>
+          <td class="expl">&#x27;Мэрия&#x27; (city administration) is incorrect for &#x27;Avito&#x27; (company). ASR error.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>порогечек подопущен на самом деле он еще опущен</code></td>
+          <td class="suggestion">порог поднят / порог опущен</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Порогечек&#x27; and &#x27;подопущен&#x27; are nonsense words, likely ASR hallucinations for &#x27;порог поднят/опущен&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>Вас хочет составить в живых, вот.</code></td>
+          <td class="suggestion">[Remove or clarify]</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Составить в живых&#x27; is a nonsensical phrase in this context.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>mid - это ну сайд, hard - это вот типа если вы прям хотите пожикачу пойти.</code></td>
+          <td class="suggestion">средний / посложнее</td>
+          <td class="conf">0.85</td>
+          <td class="expl">&#x27;Сайд&#x27; is likely ASR for &#x27;средний&#x27; (middle difficulty). &#x27;Пожикачу&#x27; is nonsense.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>вектор проб, либо линейр</code></td>
+          <td class="suggestion">векторизация / векторы, либо линейный</td>
+          <td class="conf">0.90</td>
+          <td class="expl">&#x27;Вектор проб&#x27; and &#x27;линейр&#x27; are ASR errors for technical terms.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>домашка по елло, потому что вас там руками елло заставляют писать</code></td>
+          <td class="suggestion">Hello / желто</td>
+          <td class="conf">0.80</td>
+          <td class="expl">&#x27;Елло&#x27; is likely ASR for &#x27;Hello&#x27; or a specific course name, but context suggests ASR error.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>нузрению, а сейчас типа тексты на хайпе.</code></td>
+          <td class="suggestion">компьютерному зрению</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Нузрению&#x27; is ASR error for &#x27;компьютерному зрению&#x27;.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (12349 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions at HSE (VShE).
+    *   **Lecturer:** Vyacheslav. Audience: Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Analyze a provided text chunk (transcription) for errors.
+    *   **Format:** Two stages.
+        *   Stage 1: Reasoning (Russian, internal draft, one pass, list candidates).
+        *   Stage 2: JSON output with `final_findings` based on specific filters and decision tree.
+    *   **Filters:**
+        *   A. Whitelist (known names/terms) -&gt; Not an error.
+        *   B. Literary device/DS slang -&gt; Not an error.
+        *   C. Confidence &lt; 0.7 -&gt; Not an error.
+    *   **Decision Tree:** If passes filters, classify as `hallucination`, `terminology`, `grammar`, or `gap`.
+    *   **Input Text:** A transcript of a lecture about homework assignments (CNN, Qwen3 context mentioned in filename but text seems generic ML homework).
+
+2.  **Analyze the Input Text (Chunk):**
+    *   &quot;Всем привет! У нас было получено в вышке болеет Wi-Fi.&quot; -&gt; &quot;болеет&quot; instead of &quot;было&quot;? Or &quot;Wi-Fi&quot; issues?
+    *   &quot;Болеет он переменным образом.&quot; -&gt; Metaphor for Wi-Fi connection.
+    *   &quot;Значит, я не знаю, если у нас в живых представители мэрии Авида.&quot; -&gt; &quot;Авида&quot; instead of &quot;Авито&quot;? Or &quot;мэрия Авито&quot;?
+    *   &quot;это вам я все разошлю в каналчик сегодня тоже представители искусственного интеллекта&quot; -&gt; &quot;каналчик&quot; (Telegram channel slang).
+    *   &quot;говорил, что выложу их сразу выложил на две недели позже&quot; -&gt; Grammar/Flow.
+    *   &quot;поэтому хорошая новость в том, что порожечек подопущен на самом деле он еще опущен потому что мы с Леной поговорили и вспомнили про то, что ну точнее как я вспомнил она это знала очевидно&quot; -&gt; &quot;порогечек подопущен&quot; -&gt; &quot;порожок поднят&quot;? &quot;подопущен&quot; -&gt; &quot;поднят&quot;?
+    *   &quot;Что у вас параллельно еще курс эмеля, и там тоже домашек многовато.&quot; -&gt; &quot;эмеля&quot; -&gt; &quot;Эмеля&quot;? Or &quot;Емеля&quot;? Likely a name or typo for something else. Maybe &quot;Емеля&quot; is a nickname? Or &quot;EMEA&quot;? Context: HSE joint programs.
+    *   &quot;Вас хочет составить в живых, вот.&quot; -&gt; Nonsense phrase.
+    *   &quot;порочек на десятку по домашке уронен до тридцати баллов.&quot; -&gt; &quot;порог&quot; (threshold) instead of &quot;порочек&quot;?
+    *   &quot;При этом, поскольку я окончательно не в состоянии понять, какие домашки выдавать, чтобы вам понравилось, ну разным людям разные домашки нравятся, это нормальная история.&quot; -&gt; OK.
+    *   &quot;Я, соответственно, разделил их на три чекпоинта.&quot; -&gt; OK.
+    *   &quot;Вот любую выбирайте, которая вам нравится.&quot; -&gt; OK.
+    *   &quot;Там в названии подписано easy, mid и hard.&quot; -&gt; OK (Slang).
+    *   &quot;Вот easy - это будут простенькие домашки, mid - это ну сайд, hard - это вот типа если вы прям хотите пожикачу пойти.&quot; -&gt; &quot;сайд&quot; -&gt; &quot;середина&quot;? &quot;пожикачу&quot; -&gt; &quot;пожизненно&quot;? Or slang?
+    *   &quot;В них разные количество баллов.&quot; -&gt; Grammar (&quot;разное количество&quot;).
+    *   &quot;Тридцать - это суммарно за три чекпоинта.&quot; -&gt; OK.
+    *   &quot;тридцать можно набрать вне зависимости от сложности мне правда все равно какие домашки вы решаете хоть какие-нибудь решите пожалуйста вот ну как водится значит там одна домашка это либо вектор проб, либо линейр&quot; -&gt; &quot;вектор проб&quot; -&gt; &quot;векторизация&quot;? &quot;линейр&quot; -&gt; &quot;линейный&quot;?
+    *   &quot;вторая домашка это какая-нибудь из свёрток либо бэкпроб, и третья домашка это на тексты.&quot; -&gt; &quot;бэкпроб&quot; -&gt; &quot;backprop&quot;.
+    *   &quot;Авито на первый модуль достанется абсолютно те же правила.&quot; -&gt; OK (Avito).
+    *   &quot;Возможно, я докину домашек новых, прикольненьких, но гарантировать я не могу.&quot; -&gt; OK.
+    *   &quot;Хватит ли мне здоровья доделать две домашки?&quot; -&gt; OK.
+    *   &quot;Вот, если я доделаю, там будет одна на контраст. вторая на этот на ConvLSTM и ConvGRU, то есть если вы любитель сивишки, вам еще одна.&quot; -&gt; &quot;контраст&quot; -&gt; &quot;контраст&quot;? Maybe &quot;контраст&quot; is a typo for something else? Or slang?
+    *   &quot;Да, в теории можно будет сдать шесть домашек решенных наполовину.&quot; -&gt; OK.
+    *   &quot;Будет ли это проще, не уверен.&quot; -&gt; OK.
+    *   &quot;Есть у меня сомнения, что это будет проще.&quot; -&gt; OK.
+    *   &quot;Первый мягкий дедлайн пятнадцатого февраля это две недели.&quot; -&gt; OK.
+    *   &quot;Ну, чуть больше двух недель.&quot; -&gt; OK.
+    *   &quot;Завтра будет две недели.&quot; -&gt; OK.
+    *   &quot;Завтра улетает первое уведомление об этом.&quot; -&gt; OK.
+    *   &quot;Значит, уведомления будут падать за неделю и за две недели до дедлайна.&quot; -&gt; OK.
+    *   &quot;Мягкого. Жесткий еще на неделю позже.&quot; -&gt; OK.
+    *   &quot;Авитовцы, я вам просто перешлю репу.&quot; -&gt; &quot;репу&quot; -&gt; &quot;репозиторий&quot;? Or slang?
+    *   &quot;Там все подробнейшим образом расписано.&quot; -&gt; OK.
+    *   &quot;Не переживайте.&quot; -&gt; OK.
+    *   &quot;Вам тоже можно сдать половину домашек из шести.&quot; -&gt; OK.
+    *   &quot;В этом модуле.&quot; -&gt; OK.
+    *   &quot;В следующем модуле я все еще надеюсь. что кто-нибудь скажет, что вам интересно послушать, пока ноль запросов.&quot; -&gt; &quot;пока ноль запросов&quot; -&gt; &quot;пока 0 запросов&quot;? Or &quot;пока 0-й запрос&quot;?
+    *   &quot;Вот. Можно миксовать по уровням между домашками, то есть если в какой-то момент backprop, кстати, специально можно сдать и в первый, и во второй дедлайн.&quot; -&gt; OK.
+    *   &quot;Очень советую всем посмотреть backprop.&quot; -&gt; OK.
+    *   &quot;Это hard домашка, но если вы правда хотите разобраться, напишите backprop руками лучше, чем это вы не разберетесь никак.&quot; -&gt; OK.
+    *   &quot;Это я вам обещаю.&quot; -&gt; OK.
+    *   &quot;Вот. Да. Звучит easy, я знаю, я я только кажется душнилый, а так у меня на курсе дофига десяток, вот, да.&quot; -&gt; &quot;душнилый&quot; -&gt; &quot;душный&quot;? Or slang?
+    *   &quot;Чё ещё лучше взять для понимания?&quot; -&gt; OK.
+    *   &quot;Мне очень нравится домашка по елло, потому что вас там руками елло заставляют писать, ну в смысле я заставляю, там разраб домашки я, но типа в прошлом году её некоторые захейтили, потому что она была очередной домашкой по компьютерам. нузрению, а сейчас типа тексты на хайпе.&quot; -&gt; &quot;елло&quot; -&gt; &quot;Hello&quot;? Or &quot;Yello&quot;? Or &quot;Eller&quot;?
+    *   &quot;нузрению&quot; -&gt; &quot;компьютерному зрению&quot;.
+    *   &quot;а сейчас типа тексты на хайпе.&quot; -&gt; OK.
+
+3.  **Candidate Extraction &amp; Filtering (Reasoning):**
+
+    *   `болеет Wi-Fi`: Likely ASR error for &quot;было&quot; or &quot;плохо&quot;. Context: &quot;У нас было получено в вышке болеет Wi-Fi&quot;. &quot;Болеет&quot; is slang for &quot;sick&quot;, but here it likely means connection is bad. However, &quot;болеет&quot; is not standard Russian for connection issues. Could be `terminology` (bad ASR) or `hallucination`. But wait, &quot;в вышке болеет Wi-Fi&quot; -&gt; &quot;Wi-Fi in the tower is sick&quot;? Or &quot;We got Wi-Fi in the tower&quot;? Maybe &quot;было получено в вышке&quot; -&gt; &quot;было получено в вышке&quot;. Then &quot;болеет он переменным образом&quot;. This sounds like ASR hallucination for &quot;был он&quot; or similar. Let&#x27;s flag `болеет`.
+    *   `мэрии Авида`: &quot;Авито&quot; is in whitelist. &quot;мэрия Авито&quot; -&gt; &quot;представители мэрии Авито&quot;? Or &quot;представители компании Авито&quot;? &quot;Мэрия&quot; is city administration. Avito is a company. Likely ASR error for &quot;компании Авито&quot; or just &quot;Авито&quot;. `terminology` (Avito vs Merya).
+    *   `каналчик`: Slang for Telegram channel. Whitelist/DS slang -&gt; Not an error.
+    *   `порогечек подопущен`: &quot;порог поднят&quot;? &quot;порожок поднят&quot;? &quot;подопущен&quot; is not a word. Likely `terminology` (threshold raised).
+    *   `эмеля`: Unknown name. Could be a nickname for a course? Or ASR for &quot;Емеля&quot;? Or &quot;EMEA&quot;? Context: HSE joint programs. Maybe &quot;Емеля&quot; is a specific course name? Unlikely. More likely ASR error for something like &quot;Емельянов&quot; or just nonsense. `hallucination` or `terminology`.
+    *   `Вас хочет составить в живых`: Nonsense phrase. `hallucination`.
+    *   `порочек на десятку`: &quot;порог на десятку&quot;? Or &quot;порог по домашке&quot;? &quot;на десятку&quot; -&gt; &quot;на 10 баллов&quot;? Context: &quot;уронен до тридцати&quot;. So threshold lowered. `terminology` (threshold).
+    *   `сайд`: In context of difficulty levels (easy, mid, hard). &quot;mid - это ну сайд&quot;. Likely ASR for &quot;средний&quot; or &quot;середина&quot;. `terminology`.
+    *   `пожикачу пойти`: Nonsense. `hallucination`.
+    *   `вектор проб`: &quot;векторизация&quot;? Or &quot;векторный проб&quot;? Context: homework topics. Likely ASR for &quot;векторизация&quot; or &quot;векторы&quot;. `terminology`.
+    *   `линейр`: &quot;линейный&quot;. ASR error. `terminology`.
+    *   `бэкпроб`: &quot;backprop&quot;. Slang/ASR mix. Whitelist has PyTorch API, but backprop is concept. DS slang allows &quot;бэк-проп&quot;. Not an error.
+    *   `контраст`: &quot;контраст&quot;? Context: homework topics. Maybe &quot;контраст&quot; -&gt; &quot;контрастность&quot;? Or specific topic name? Or ASR for &quot;контраст&quot; (contrast)? Or &quot;контекст&quot;? Likely `terminology` if it&#x27;s a topic name, but sounds like ASR error for something else.
+    *   `репу`: &quot;репозиторий&quot;. Slang/ASR. Whitelist has GitLab/GitHub. &quot;репа&quot; is slang for repo? Or ASR for &quot;репо&quot;. `terminology`.
+    *   `пока ноль запросов`: Context: &quot;кто-нибудь скажет, что вам интересно послушать, пока ноль запросов&quot;. Maybe &quot;пока 0-й запрос&quot;? Or &quot;пока 0-й модуль&quot;? Or ASR for &quot;пока 0-й вопрос&quot;? `terminology`.
+    *   `душнилый`: Slang for &quot;boring&quot; or ASR for &quot;душный&quot;? Context: &quot;я только кажется душнилый&quot;. Likely slang/ASR. Not an error.
+    *   `елло`: &quot;Hello&quot;? Or &quot;Yello&quot;? Context: &quot;домашка по елло&quot;. Likely ASR for &quot;Hello&quot; (maybe a specific dataset or course name?) or &quot;желто&quot; (yellow)? Or &quot;EMNLP&quot;? Unlikely. Maybe &quot;Hello World&quot;? Or ASR for &quot;желто&quot; -&gt; &quot;желтый&quot;? Or maybe it&#x27;s a specific course name like &quot;Yello&quot;. But given the context of ML, maybe ASR for &quot;Hello&quot; (greeting) or something else. Wait, &quot;домашка по елло&quot; -&gt; &quot;домашка по Hello&quot;? Maybe a specific assignment name? Or ASR for &quot;желто&quot; -&gt; &quot;желтый&quot;? Or maybe it&#x27;s a typo for &quot;EMNLP&quot;? Let&#x27;s assume `terminology` (ASR error for course name).
+    *   `нузрению`: &quot;компьютерному зрению&quot;. ASR error. `terminology`.
+
+4.  **Filtering Candidates:**
+
+    *   `болеет Wi-Fi`: Confidence high (ASR error for &quot;был он&quot; or similar). Not in whitelist. Not slang. -&gt; **terminology** (bad ASR).
+    *   `мэрии Авида`: &quot;Авито&quot; is whitelist. &quot;мэрия&quot; is wrong context. -&gt; **terminology**.
+    *   `порогечек подопущен`: Nonsense word. -&gt; **hallucination** or **terminology**. Let&#x27;s say `terminology` (threshold).
+    *   `эмеля`: Unknown. Could be a name. But &quot;курс эмеля&quot; sounds like ASR for &quot;курс Емели&quot; or &quot;курс EMEA&quot;. Given HSE context, maybe &quot;Емеля&quot; is a nickname? Or ASR for &quot;Емельянов&quot;? Let&#x27;s flag as `hallucination` if unknown, but `terminology` if it&#x27;s a course name. Let&#x27;s check whitelist: No &quot;Эмеля&quot;. Confidence high it&#x27;s an error. -&gt; **hallucination** (nonsense name).
+    *   `Вас хочет составить в живых`: Nonsense. -&gt; **hallucination**.
+    *   `порочек на десятку`: &quot;порог&quot;. ASR error. -&gt; **terminology**.
+    *   `сайд`: &quot;средний&quot;. ASR error. -&gt; **terminology**.
+    *   `пожикачу пойти`: Nonsense. -&gt; **hallucination**.
+    *   `вектор проб`: &quot;векторизация&quot; or &quot;векторы&quot;. ASR error. -&gt; **terminology**.
+    *   `линейр`: &quot;линейный&quot;. ASR error. -&gt; **terminology**.
+    *   `контраст`: Context: homework topics. Maybe &quot;контраст&quot; is a typo for &quot;контрастность&quot;? Or ASR for &quot;контраст&quot;? Or maybe &quot;контекст&quot;? Let&#x27;s assume `terminology` (ASR error).
+    *   `репу`: Slang for repo. Whitelist has GitLab/GitHub. &quot;репа&quot; is common slang in IT. -&gt; **Not an error** (DS slang).
+    *   `пока ноль запросов`: Context: &quot;кто-нибудь скажет, что вам интересно послушать, пока ноль запросов&quot;. Maybe &quot;пока 0-й модуль&quot;? Or ASR for &quot;пока 0-й вопрос&quot;? Or maybe &quot;пока 0-й курс&quot;? Let&#x27;s flag as `terminology` (ASR error).
+    *   `душнилый`: Slang. -&gt; **Not an error**.
+    *   `елло`: &quot;Hello&quot;? Or ASR for &quot;желто&quot;? Context: homework topic. Maybe ASR for &quot;EMNLP&quot; or similar? Or maybe it&#x27;s a specific assignment name like &quot;Hello&quot;. But &quot;домашка по елло&quot; sounds like ASR for &quot;желто&quot; -&gt; &quot;желтый&quot;? Or maybe it&#x27;s a typo for &quot;EMNLP&quot;. Let&#x27;s flag as `terminology`.
+    *   `нузрению`: &quot;компьютерному зрению&quot;. ASR error. -&gt; **terminology**.
+
+5.  **Refining Candidates (Decision Tree):**
+
+    *   `болеет Wi-Fi`: &quot;Болеет он переменным образом&quot;. &quot;Он&quot; refers to Wi-Fi. &quot;Болеет&quot; = sick. Metaphor? Or ASR for &quot;был&quot;? If metaphor, it&#x27;s slang. But &quot;Wi-Fi болеет&quot; is weird. Likely ASR for &quot;был он&quot;. -&gt; **terminology**.
+    *   `мэрии Авида`: &quot;Авито&quot; is whitelist. &quot;Мэрия&quot; is wrong. -&gt; **terminology**.
+    *   `порогечек подопущен`: Nonsense. -&gt; **hallucination** (word doesn&#x27;t exist).
+    *   `эмеля`: Unknown course name. Likely ASR for &quot;Емеля&quot; (nickname?) or &quot;EMEA&quot;. If it&#x27;s a specific course name, it might be valid. But &quot;курс эмеля&quot; sounds like ASR error for &quot;курс Емели&quot; or similar. Let&#x27;s check if &quot;Эмеля&quot; is a known course at HSE. Unlikely. -&gt; **hallucination**.
+    *   `Вас хочет составить в живых`: Nonsense phrase. -&gt; **hallucination**.
+    *   `порочек на десятку`: &quot;поро</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (2831 chars)</summary>
+        <pre>{
+      &quot;findings&quot;: [
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом.&quot;,
+          &quot;suggestion&quot;: &quot;был он&quot;
+        ,
+        &quot;confidence&quot;: 0.95,
+        &quot;explanation&quot;: &quot;ASR error: &#x27;болеет&#x27; is not a standard term for Wi-Fi status, likely &#x27;был&#x27;.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;представители мэрии Авида.&quot;,
+          &quot;suggestion&quot;: &quot;компании Авито&quot;
+        ,
+        &quot;confidence&quot;: 0.9,
+        &quot;explanation&quot;: &quot;&#x27;Мэрия&#x27; (city administration) is incorrect for &#x27;Avito&#x27; (company). ASR error.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;hallucination&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;порогечек подопущен на самом деле он еще опущен&quot;,
+          &quot;suggestion&quot;: &quot;порог поднят / порог опущен&quot;
+        ,
+        &quot;confidence&quot;: 0.95,
+        &quot;explanation&quot;: &quot;&#x27;Порогечек&#x27; and &#x27;подопущен&#x27; are nonsense words, likely ASR hallucinations for &#x27;порог поднят/опущен&#x27;.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;hallucination&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;Вас хочет составить в живых, вот.&quot;,
+          &quot;suggestion&quot;: &quot;[Remove or clarify]&quot;
+        ,
+        &quot;confidence&quot;: 0.95,
+        &quot;explanation&quot;: &quot;&#x27;Составить в живых&#x27; is a nonsensical phrase in this context.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;mid - это ну сайд, hard - это вот типа если вы прям хотите пожикачу пойти.&quot;,
+          &quot;suggestion&quot;: &quot;средний / посложнее&quot;
+        ,
+        &quot;confidence&quot;: 0.85,
+        &quot;explanation&quot;: &quot;&#x27;Сайд&#x27; is likely ASR for &#x27;средний&#x27; (middle difficulty). &#x27;Пожикачу&#x27; is nonsense.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;вектор проб, либо линейр&quot;,
+          &quot;suggestion&quot;: &quot;векторизация / векторы, либо линейный&quot;
+        ,
+        &quot;confidence&quot;: 0.9,
+        &quot;explanation&quot;: &quot;&#x27;Вектор проб&#x27; and &#x27;линейр&#x27; are ASR errors for technical terms.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;домашка по елло, потому что вас там руками елло заставляют писать&quot;,
+          &quot;suggestion&quot;: &quot;Hello / желто&quot;
+        ,
+        &quot;confidence&quot;: 0.8,
+        &quot;explanation&quot;: &quot;&#x27;Елло&#x27; is likely ASR for &#x27;Hello&#x27; or a specific course name, but context suggests ASR error.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;нузрению, а сейчас типа тексты на хайпе.&quot;,
+          &quot;suggestion&quot;: &quot;компьютерному зрению&quot;
+        ,
+        &quot;confidence&quot;: 0.95,
+        &quot;explanation&quot;: &quot;&#x27;Нузрению&#x27; is ASR error for &#x27;компьютерному зрению&#x27;.&quot;
+        }
+      ]
+    }</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3693 chars)</summary>
+        <pre>Всем привет! У нас было получено в вышке болеет Wi-Fi. Болеет он переменным образом. Так, этого не надо открить файлик и начнем. Значит, я не знаю, если у нас в живых представители мэрии Авида. это вам я все разошлю в каналчик сегодня тоже представители искусственного интеллекта на всякий случай я действительно несколько зафокусился с домашками говорил, что выложу их сразу выложил на две недели позже поэтому хорошая новость в том, что порожечек подопущен на самом деле он еще опущен потому что мы с Леной поговорили и вспомнили про то, что ну точнее как я вспомнил она это знала очевидно Что у вас параллельно еще курс эмеля, и там тоже домашек многовато. Вас хочет составить в живых, вот. Ну и две недели как бы тоже срок не маленький, поэтому порог на десятку по домашке уронен до тридцати баллов. При этом, поскольку я окончательно не в состоянии понять, какие домашки выдавать, чтобы вам понравилось, ну разным людям разные домашки нравятся, это нормальная история. Я, соответственно, разделил их на три чекпоинта. На каждый чекпоинт там либо две, либо три домашки. Вот любую выбирайте, которая вам нравится. Там в названии подписано easy, mid и hard. Вот easy - это будут простенькие домашки, mid - это ну сайд, hard - это вот типа если вы прям хотите пожикачу пойти. В них разные количество баллов. Тридцать - это суммарно за три чекпоинта. Вот, тридцать - это суммарно за. три чекпоинта максимум, который на данный момент реализуется, это шестьдесят, даже больше шестьдесят это до бонусов, которые там еще есть, но здесь вам хотя бы половинку надо сделать тридцать можно набрать вне зависимости от сложности мне правда все равно какие домашки вы решаете хоть какие-нибудь решите пожалуйста вот ну как водится значит там одна домашка это либо вектор проб, либо линейр вторая домашка это какая-нибудь из свёрток либо бэкпроб, и третья домашка это на тексты. То есть вот мы как бы три такие темы потрогаем. Авито на первый модуль достанется абсолютно те же правила. Возможно, я докину домашек новых, прикольненьких, но гарантировать я не могу. Хватит ли мне здоровья доделать две домашки? Вот, если я доделаю, там будет одна на контраст. вторая на этот на ConvLSTM и ConvGRU, то есть если вы любитель сивишки, вам еще одна. Да, в теории можно будет сдать шесть домашек решенных наполовину. Будет ли это проще, не уверен. Есть у меня сомнения, что это будет проще. Первый мягкий дедлайн пятнадцатого февраля это две недели. Ну, чуть больше двух недель. Завтра будет две недели. Завтра улетает первое уведомление об этом. Значит, уведомления будут падать за неделю и за две недели до дедлайна. Мягкого. Жесткий еще на неделю позже. Авитовцы, я вам просто перешлю репу. Там все подробнейшим образом расписано. Не переживайте. Вам тоже можно сдать половину домашек из шести. В этом модуле. В следующем модуле я все еще надеюсь. что кто-нибудь скажет, что вам интересно послушать, пока ноль запросов. Вот. Можно миксовать по уровням между домашками, то есть если в какой-то момент backprop, кстати, специально можно сдать и в первый, и во второй дедлайн. Очень советую всем посмотреть backprop. Это hard домашка, но если вы правда хотите разобраться, напишите backprop руками лучше, чем это вы не разберетесь никак. Это я вам обещаю. Вот. Да. Звучит easy, я знаю, я я только кажется душнилый, а так у меня на курсе дофига десяток, вот, да. Чё ещё лучше взять для понимания? Мне очень нравится домашка по елло, потому что вас там руками елло заставляют писать, ну в смысле я заставляю, там разраб домашки я, но типа в прошлом году её некоторые захейтили, потому что она была очередной домашкой по компьютерам. нузрению, а сейчас типа тексты на хайпе. Хотя ну не знаю, как бы на мой вкус, чё.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#001</span>
+        <span class="findings-count">5 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">48.6s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 4</span> <span class="chip" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;">grammar: 1</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,428t <span class="stage-tps" title="prefill speed">@ 6055 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,385t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 95 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 162t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 95 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">тексты что-то вишка как бы ну что так что так работан найти можно вот а значит да сегодня мы как раз поговорим про свёртку мы с вами посмотрели на плоскосвязанные слои мы с вами посмотрели на линер dropout bachnorm плоскосвязанные слои это …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>&quot;работан найти можно&quot;</code></td>
+          <td class="suggestion">&quot;работает найти можно&quot; или &quot;работает, найти можно&quot;</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Грамматическая ошибка: глагол &#x27;работан&#x27; не имеет правильной формы в данном контексте (вероятно, &#x27;работает&#x27;).</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>&quot;иначе вам отота сделают&quot;</code></td>
+          <td class="suggestion">&quot;иначе вам это отвергают&quot; или &quot;отошлют&quot;</td>
+          <td class="conf">0.90</td>
+          <td class="expl">Искажённое слово &#x27;отота&#x27; вместо глагола (например, &#x27;отошлют&#x27;), меняющее смысл наказания за ошибку.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>&quot;У вас есть чебышевская картинка&quot;</code></td>
+          <td class="suggestion">&quot;У вас есть черно-белая картинка&quot;</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Искажённый термин &#x27;чебышевская&#x27; вместо описания типа изображения &#x27;черно-белая&#x27;, что соответствует контексту MNIST.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>&quot;что за На сцене написано&quot;</code></td>
+          <td class="suggestion">&quot;что на экране написано&quot;</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Неверный термин &#x27;сцена&#x27; вместо &#x27;экран&#x27; в контексте цифрового изображения.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>&quot;Потому что с автоматизмом это как раз о том&quot;</code></td>
+          <td class="suggestion">&quot;Потому что с автоматизацией это как раз о том&quot;</td>
+          <td class="conf">0.80</td>
+          <td class="expl">Искажённый термин &#x27;автоматизмом&#x27; вместо &#x27;автоматизацией&#x27;, нарушающий контекст процесса.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (13156 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav.
+    *   **Audience:** Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Two-stage output.
+        *   Stage 1: Reasoning (Russian, draft, one pass, list candidates for errors).
+        *   Stage 2: JSON with final findings (only candidates passing 3 filters + decision tree classification).
+    *   **Filters:**
+        *   A. Whitelist (known names/terms -&gt; not error).
+        *   B. Literary/DS slang (colloquialisms -&gt; not error).
+        *   C. Confidence (&lt; 0.7 -&gt; discard).
+    *   **Decision Tree:** hallucination, terminology, grammar, gap.
+    *   **Input Text:** A chunk of ASR transcription from a lecture about CNNs and MNIST.
+
+2.  **Stage 1: Reasoning (Drafting Candidates):**
+    *   I need to read through the text and flag potential errors based on common ASR mistakes in Russian technical contexts.
+    *   *Scan:* &quot;тексты что-то вишка как бы ну что так что так работан найти можно вот а значит да сегодня мы как раз поговорим про свёртку&quot; -&gt; &quot;вишка&quot; (HSE slang), &quot;работан&quot; (maybe &quot;работает&quot;?).
+    *   *Scan:* &quot;мы с вами посмотрели на плоскосвязанные слои мы с вами посмотрели на линер dropout bachnorm плоскосвязанные слои это линер самое время пойти в что-нибудь повеселее&quot; -&gt; &quot;линер&quot; (linear), &quot;bachnorm&quot; (batch norm).
+    *   *Scan:* &quot;господин Цибенко, который большими буквами доказывал про то, что вообще-то, да, нам два линера это вся наша мечта.&quot; -&gt; &quot;Цибенко&quot; (Cybenko?), &quot;линера&quot; (linear).
+    *   *Scan:* &quot;Значит, чё такое свёртка и почему она нам вообще понадобилась. Давайте. Мы с вами возьмем Датседнист.&quot; -&gt; &quot;Датседнист&quot; (MNIST).
+    *   *Scan:* &quot;Значит Датседнист собирался еще в прошлом столетии.&quot; -&gt; &quot;собирался&quot; (collected?).
+    *   *Scan:* &quot;Ну, всели. Так, максимум за домашки можно получить, максимум за домашки, по-моему, ограничен сверху двенадцатью. Вот, а не десяткой.&quot; -&gt; &quot;всели&quot; (maybe filler?), &quot;двенадцатью&quot; (12?).
+    *   *Scan:* &quot;То есть смысл делать бонусы есть. Но делать все шесть домашек, ну если вам очень хочется, как бы больше оценку вы за это не получите.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;Значит, да. Мнист датасет в прошлом столетии собирали все ли в своей жизни видели письма?&quot; -&gt; &quot;Мнист&quot; (MNIST).
+    *   *Scan:* &quot;Ну, вроде бы все присутствующие точно. Очень в Zoomе, надеюсь, тоже все видели хотя бы раз в своей жизни письмо бумажное.&quot; -&gt; &quot;Zoomе&quot; (Zoom).
+    *   *Scan:* &quot;Там есть такое поле как индекс. Вот, наверное, присутствующие заполняли индекс от руки, если вы отправляли письма когда-нибудь. В России обычно, если вы покупаете какой-нибудь конверт, там такие точечки, и вам надо точечки соединять.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;И там циферки получаются стандартизированные, которые очень удобно распознавать какими-нибудь автоматическими инструментами. Я не знаю ЕГЭ, а ну у нас демография разная.&quot; -&gt; &quot;ЕГЭ&quot; (EGE).
+    *   *Scan:* &quot;В общем, люди, которые сдавали ЕГЭ, наверное, сдавали ЕГЭ, и их сильно-сильно пугали вот при сдаче ЕГЭ, что циферки надо писать ровно так, как в образце, иначе вам отота сделают.&quot; -&gt; &quot;отота&quot; (maybe &quot;отошлют&quot;?).
+    *   *Scan:* &quot;В общем, датасет Минист это вот в эту же историю. То есть у вас есть картинка черно-белая, да, и черной гелевой ручкой. Вот Минист это вот про вот эту всю историю.&quot; -&gt; &quot;Минист&quot; (MNIST).
+    *   *Scan:* &quot;У вас есть чебышевская картинка размером 28 на 28 пикселей.&quot; -&gt; &quot;чебышевская&quot; (Chebyshev? Maybe &quot;черно-белая&quot;?).
+    *   *Scan:* &quot;На ней написаны цифры рукописные: 0, 1, 2, 3, 4 и так в общем до 9. 10 цифр. Все, ж присутствующие знают, что цифра 10.&quot; -&gt; &quot;ж&quot; (filler).
+    *   *Scan:* &quot;Но начинаются они с нуля. Все хорошо, я во всех верю.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;Значит, 10 цифр, 10 классов, да? То есть, смотрите, вам дают картинку 28 на 28 пикселей, на ней написана какая-нибудь циферия. Ваша задача сказать, что за На сцене написано.&quot; -&gt; &quot;На сцене&quot; (maybe &quot;на экране&quot;?).
+    *   *Scan:* &quot;Датасет этот из Америки примерно, и значит в Америке вот еще, соответственно, в ну вот до двухтысячных там, когда письма отправляли, индекс писали, ну просто на письме от руки, и вот там были эти цифры, и были люди. которые сидели ручками глазками, значит, глазками смотрели на несчастный этот индекс и кидали в нужное ведро.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;А, значит, вот всех любят пугать тем, что нейронные сети заберут у нас работу. Не поверите, но у этих людей работу действительно нейронки забрали. Вот.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;Потому что с автоматизмом это как раз о том, давайте мы это как-нибудь все-таки автоматизируем, чтобы письма не люди сортировали, а нейронка.&quot; -&gt; &quot;с автоматизмом&quot; (maybe &quot;с автоматизацией&quot;?).
+    *   *Scan:* &quot;Значит. Какой способ работы с картинками есть? Возможно, на курсе по ML у вас он уже был. Мы берем картинку двадцать восемь на двадцать восемь и раскатываем ее в колбаску.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;Операция называется flatten в Torchе, называйте ее как вам удобно.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;Мы просто берем, вот у нас двадцать восемь на двадцать восемь, там первый ряд приписан второй, третий, четвертый, ну делаем такую колбасу. Вектор.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;В NumPy вы это также делали. Вот говорит Вячеслав, ну. скорее всего, да, если с картинками пытались сделать.&quot; -&gt; Seems okay.
+    *   *Scan:* &quot;То есть у вас на вход в вашу модель хотите там и СВМ, хотите нейронку, вы получаете семьсот восемьдесят четыре числа, да, то есть это вектор длины семьсот восемьдесят четыре, в котором каждый пиксель это яркость этого пикселя.&quot; -&gt; Seems okay.
+
+    *   *Potential Candidates:*
+        1.  &quot;работан&quot; (likely &quot;работает&quot; or &quot;работать&quot;).
+        2.  &quot;Цибенко&quot; (Cybenko is a real name in ML theory, likely correct).
+        3.  &quot;Датседнист&quot; / &quot;Мнист&quot; / &quot;Минист&quot; (MNIST - common ASR error, but whitelist covers MNIST variants? Whitelist says &quot;MNIST, минист&quot;. So these are likely not errors if they map to MNIST).
+        4.  &quot;отота сделают&quot; (likely &quot;отошлют&quot; or &quot;отвергают&quot;? Context: writing digits wrong -&gt; penalty. &quot;отошлют&quot; fits better).
+        5.  &quot;чебышевская картинка&quot; (Chebyshev? Context: black and white handwritten digits. Likely ASR for &quot;черно-белая&quot;).
+        6.  &quot;На сцене написано&quot; (Context: image on screen. Likely &quot;на экране&quot;).
+        7.  &quot;с автоматизмом&quot; (Context: automation. Likely &quot;с автоматизацией&quot;).
+        8.  &quot;вот говорит Вячеслав, ну.&quot; (Filler).
+        9.  &quot;всели&quot; (Filler?).
+        10. &quot;ж присутствующие&quot; (Filler).
+
+    *   *Filtering:*
+        *   &quot;работан&quot;: Grammar error (&quot;работает&quot;). Confidence high.
+        *   &quot;Цибенко&quot;: Whitelist check? Not in provided whitelist, but it&#x27;s a famous ML theorist (Cybenko). However, strict whitelist check says no. But is it an error? Probably not, it&#x27;s a specific name. Let&#x27;s keep as potential terminology if misspelled, but likely correct name.
+        *   &quot;Датседнист&quot;, &quot;Мнист&quot;, &quot;Минист&quot;: Whitelist has &quot;MNIST, минист&quot;. So these are acceptable variants in this context (colloquial).
+        *   &quot;отота&quot;: Grammar/ASR error. Likely &quot;отошлют&quot; or similar. Context: penalty for wrong digits.
+        *   &quot;чебышевская&quot;: Terminology/ASR error. Context: black and white image. Likely &quot;черно-белая&quot;.
+        *   &quot;На сцене&quot;: Grammar/ASR error. Context: image on screen. Likely &quot;на экране&quot;.
+        *   &quot;с автоматизмом&quot;: Grammar/ASR error. Context: automation process. Likely &quot;с автоматизацией&quot;.
+
+    *   *Refining Candidates for Reasoning:*
+        1.  &quot;работан&quot; -&gt; likely &quot;работает&quot; (grammar).
+        2.  &quot;отота сделают&quot; -&gt; likely &quot;отошлют&quot; or &quot;отвергают&quot; (terminology/grammar).
+        3.  &quot;чебышевская картинка&quot; -&gt; likely &quot;черно-белая картинка&quot; (terminology).
+        4.  &quot;На сцене написано&quot; -&gt; likely &quot;на экране написано&quot; (terminology/grammar).
+        5.  &quot;с автоматизмом это как раз о том&quot; -&gt; likely &quot;с автоматизацией это как раз о том&quot; (terminology/grammar).
+
+3.  **Stage 2: JSON Generation:**
+    *   Apply filters strictly.
+    *   **Candidate 1: &quot;работан&quot;**
+        *   Whitelist: No.
+        *   Slang: No.
+        *   Confidence: High (grammar error).
+        *   Decision Tree: Grammar (loss of ending). Severity: Medium.
+    *   **Candidate 2: &quot;отота сделают&quot;**
+        *   Whitelist: No.
+        *   Slang: No.
+        *   Confidence: High (ASR hallucination/typo). Context implies punishment for wrong digits. &quot;отошлют&quot; or &quot;отвергают&quot;. &quot;отота&quot; is nonsense.
+        *   Decision Tree: Terminology (distorted word) or Hallucination? It&#x27;s a distorted word in context of penalty. Let&#x27;s call it Terminology (distorted technical/administrative term). Or Grammar. Given &quot;отота&quot; is nonsense, it&#x27;s likely a hallucination of the word &quot;отошлют&quot;. But since it changes meaning (nonsense vs verb), Terminology fits better as &quot;distorted term&quot;. Actually, Decision Tree says: &quot;ИСКАЖЁННЫЙ ТЕХНИЧЕСКИЙ ТЕРМИН... узнаваемое слово, но искажённое ASR&#x27;ом так, что меняется значение&quot;. &quot;отота&quot; is not a recognizable word. It&#x27;s closer to Hallucination (бессмысленное слово). But wait, &quot;отота&quot; sounds like &quot;отошлют&quot;. Let&#x27;s classify as Terminology (distorted) because it&#x27;s clearly a corruption of a real word in context.
+        *   Wait, Decision Tree says: &quot;БЕССМЫСЛЕННОЕ СЛОВО... (примеры: атата, роковук...)&quot; vs &quot;ИСКАЖЁННЫЙ ТЕХНИЧЕСКИЙ ТЕРМИН... (примеры: бачком/бачно → batch norm)&quot;. &quot;отота&quot; is not a technical term. It&#x27;s a verb corruption. Let&#x27;s lean towards Terminology (distorted word) or Grammar. Given the instruction &quot;terminology &gt; hallucination&quot;, if it looks like a corrupted word, use terminology.
+        *   Actually, looking at the text: &quot;иначе вам отота сделают&quot;. &quot;отота&quot; is clearly ASR for &quot;отошлют&quot; (will send back) or similar. It&#x27;s a distortion of a verb. I will classify as **terminology** (distorted word in context).
+    *   **Candidate 3: &quot;чебышевская картинка&quot;**
+        *   Whitelist: No.
+        *   Slang: No.
+        *   Confidence: High. Context is MNIST digits, black and white. &quot;Chebyshev&quot; is a real name but irrelevant here. Likely &quot;черно-белая&quot;.
+        *   Decision Tree: Terminology (distorted term). Severity: High (context of image description).
+    *   **Candidate 4: &quot;На сцене написано&quot;**
+        *   Whitelist: No.
+        *   Slang: No.
+        *   Confidence: High. Context is digital image on screen. &quot;Сцена&quot; (stage) vs &quot;Экран&quot; (screen).
+        *   Decision Tree: Terminology (distorted term) or Grammar? &quot;На сцене&quot; is a valid phrase, but wrong contextually. It&#x27;s a terminology error regarding the display medium. Let&#x27;s call it **terminology**.
+    *   **Candidate 5: &quot;с автоматизмом&quot;**
+        *   Whitelist: No.
+        *   Slang: No.
+        *   Confidence: High. Context is automation process (&quot;автоматизируем&quot;). &quot;С автоматизмом&quot; (with automatism) vs &quot;С автоматизацией&quot; (with automation).
+        *   Decision Tree: Terminology (distorted term).
+
+    *   *Wait, check Whitelist again:*
+        *   Universities: ВШЭ, вышка...
+        *   Companies: ...
+        *   Tools: PyTorch, torch...
+        *   Datasets: MNIST, минист. -&gt; &quot;Мнист&quot;, &quot;Минист&quot; are covered. &quot;Датседнист&quot; is not explicitly in whitelist but clearly MNIST. I should treat it as a variant of MNIST (Whitelist logic).
+        *   API: nn.Linear...
+        *   Platforms: Zoom, зум...
+
+    *   *Re-evaluating &quot;работан&quot;:*
+        *   &quot;найти можно вот а значит да сегодня мы как раз поговорим про свёртку мы с вами посмотрели на плоскосвязанные слои мы с вами посмотрели на линер dropout bachnorm плоскосвязанные слои это линер самое время пойти в что-нибудь повеселее потому что на самом деле с линерами далеко не уехать ну то есть Теоретически можно, практически, ну, теоретически смысле у нас есть господин Цибенко, который большими буквами доказывал про то, что вообще-то, да, нам два линера это вся наша мечта.&quot;
+        *   Wait, I missed &quot;работан&quot; in the first paragraph of the provided text?
+        *   Text: &quot;тексты что-то вишка как бы ну что так что так работан найти можно вот а значит да сегодня мы как раз поговорим про свёртку&quot;
+        *   &quot;работан&quot; -&gt; likely &quot;работает&quot;. Grammar error.
+    *   *Re-evaluating &quot;отота&quot;:*
+        *   Text: &quot;иначе вам отота сделают.&quot; -&gt; &quot;отошлют&quot; or similar. Terminology/Grammar.
+    *   *Re-evaluating &quot;чебышевская&quot;:*
+        *   Text: &quot;У вас есть чебышевская картинка размером 28 на 28 пикселей.&quot; -&gt; &quot;черно-белая&quot;. Terminology.
+    *   *Re-evaluating &quot;На сцене&quot;:*
+        *   Text: &quot;Ваша задача сказать, что за На сцене написано.&quot; -&gt; &quot;на экране&quot;. Terminology.
+    *   *Re-evaluating &quot;с автоматизмом&quot;:*
+        *   Text: &quot;Потому что с автоматизмом это как раз о том&quot; -&gt; &quot;с автоматизацией&quot;. Terminology.
+
+    *   *Confidence Check:* All seem &gt; 0.7.
+    *   *Whitelist Check:* None of these are in the whitelist (MNIST is, but &quot;Датседнист&quot; is a corruption).
+    *   *Slang Check:* None are slang.
+
+    *   *Final Selection:*
+        1.  &quot;работан&quot; -&gt; grammar (loss of ending).
+        2.  &quot;отота&quot; -&gt; terminology (distorted word).
+        3.  &quot;чебышевская&quot; -&gt; terminology (distorted term).
+        4.  &quot;На сцене&quot; -&gt; terminology (wrong context/term).
+        5.  &quot;с автоматизмом&quot; -&gt; terminology (wrong term).
+
+    *   *Wait, one more check:* &quot;</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (1891 chars)</summary>
+        <pre>{
+      &quot;findings&quot;: [
+        {
+          &quot;error_type&quot;: &quot;grammar&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;\&quot;работан найти можно\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;работает найти можно\&quot; или \&quot;работает, найти можно\&quot;&quot;,
+          &quot;confidence&quot;: 0.95,
+          &quot;explanation&quot;: &quot;Грамматическая ошибка: глагол &#x27;работан&#x27; не имеет правильной формы в данном контексте (вероятно, &#x27;работает&#x27;).&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;\&quot;иначе вам отота сделают\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;иначе вам это отвергают\&quot; или \&quot;отошлют\&quot;&quot;,
+          &quot;confidence&quot;: 0.9,
+          &quot;explanation&quot;: &quot;Искажённое слово &#x27;отота&#x27; вместо глагола (например, &#x27;отошлют&#x27;), меняющее смысл наказания за ошибку.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;\&quot;У вас есть чебышевская картинка\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;У вас есть черно-белая картинка\&quot;&quot;,
+          &quot;confidence&quot;: 0.95,
+          &quot;explanation&quot;: &quot;Искажённый термин &#x27;чебышевская&#x27; вместо описания типа изображения &#x27;черно-белая&#x27;, что соответствует контексту MNIST.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;\&quot;что за На сцене написано\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;что на экране написано\&quot;&quot;,
+          &quot;confidence&quot;: 0.85,
+          &quot;explanation&quot;: &quot;Неверный термин &#x27;сцена&#x27; вместо &#x27;экран&#x27; в контексте цифрового изображения.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;\&quot;Потому что с автоматизмом это как раз о том\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;Потому что с автоматизацией это как раз о том\&quot;&quot;,
+          &quot;confidence&quot;: 0.8,
+          &quot;explanation&quot;: &quot;Искажённый термин &#x27;автоматизмом&#x27; вместо &#x27;автоматизацией&#x27;, нарушающий контекст процесса.&quot;
+        }
+      ]
+    }</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3938 chars)</summary>
+        <pre>тексты что-то вишка как бы ну что так что так работан найти можно вот а значит да сегодня мы как раз поговорим про свёртку мы с вами посмотрели на плоскосвязанные слои мы с вами посмотрели на линер dropout bachnorm плоскосвязанные слои это линер самое время пойти в что-нибудь повеселее потому что на самом деле с линерами далеко не уехать ну то есть Теоретически можно, практически, ну, теоретически смысле у нас есть господин Цибенко, который большими буквами доказывал про то, что вообще-то, да, нам два линера это вся наша мечта. Мы с вами будем с ним не соглашаться и посмотрим на свёртку. Значит, чё такое свёртка и почему она нам вообще понадобилась. Давайте. Мы с вами возьмем Датседнист. Мы с ним не успели познакомиться, познакомимся сегодня. Но может вы уже слышали с каких-нибудь других курсов. Значит Датседнист собирался еще в прошлом столетии. Ну, всели. Так, максимум за домашки можно получить, максимум за домашки, по-моему, ограничен сверху двенадцатью. Вот, а не десяткой. То есть смысл делать бонусы есть. Но делать все шесть домашек, ну, если вам очень хочется, как бы больше оценку вы за это не получите. Значит, да. Мнист датасет в прошлом столетии собирали все ли в своей жизни видели письма? Ну, вроде бы все присутствующие точно. Очень в Zoomе, надеюсь, тоже все видели хотя бы раз в своей жизни письмо бумажное. Может, вам из налоговой приходило, может, вам там. Не знаю, что-нибудь, кто-нибудь присылал. Там есть такое поле как индекс. Вот, наверное, присутствующие заполняли индекс от руки, если вы отправляли письма когда-нибудь. В России обычно, если вы покупаете какой-нибудь конверт, там такие точечки, и вам надо точечки соединять. И там циферки получаются стандартизированные, которые очень удобно распознавать какими-нибудь автоматическими инструментами. Я не знаю ЕГЭ, а ну у нас демография разная. В общем, люди, которые сдавали ЕГЭ, наверное, сдавали ЕГЭ, и их сильно-сильно пугали вот при сдаче ЕГЭ, что циферки надо писать ровно так, как в образце, иначе вам отота сделают. Вот было. В общем, датасет Минист это вот в эту же историю. То есть у вас есть картинка черно-белая, да, и черной гелевой ручкой. Вот Минист это вот про вот эту всю историю. У вас есть чебышевская картинка размером 28 на 28 пикселей. На ней написаны цифры рукописные: 0, 1, 2, 3, 4 и так в общем до 9. 10 цифр. Все, ж присутствующие знают, что цифра 10. Но начинаются они с нуля. Все хорошо, я во всех верю. Значит, 10 цифр, 10 классов, да? То есть, смотрите, вам дают картинку 28 на 28 пикселей, на ней написана какая-нибудь циферия. Ваша задача сказать, что за На сцене написано. Датасет этот из Америки примерно, и значит в Америке вот еще, соответственно, в ну вот до двухтысячных там, когда письма отправляли, индекс писали, ну просто на письме от руки, и вот там были эти цифры, и были люди. которые сидели ручками глазками, значит, глазками смотрели на несчастный этот индекс и кидали в нужное ведро. А, значит, вот всех любят пугать тем, что нейронные сети заберут у нас работу. Не поверите, но у этих людей работу действительно нейронки забрали. Вот. Потому что с автоматизмом это как раз о том, давайте мы это как-нибудь все-таки автоматизируем, чтобы письма не люди сортировали, а нейронка. Значит. Какой способ работы с картинками есть? Возможно, на курсе по ML у вас он уже был. Мы берем картинку двадцать восемь на двадцать восемь и раскатываем ее в колбаску. Операция называется flatten в Torchе, называйте ее как вам удобно. Мы просто берем, вот у нас двадцать восемь на двадцать восемь, там первый ряд приписан второй, третий, четвертый, ну делаем такую колбасу. Вектор. В NumPy вы это также делали. Вот говорит Вячеслав, ну. скорее всего, да, если с картинками пытались сделать. То есть у вас на вход в вашу модель хотите там и СВМ, хотите нейронку, вы получаете семьсот восемьдесят четыре числа, да, то есть это вектор длины семьсот восемьдесят четыре, в котором каждый пиксель это яркость этого пикселя.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#002</span>
+        <span class="findings-count">5 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">49.4s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 3</span> <span class="chip" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;">grammar: 1</span> <span class="chip" style="background:#8b5cf622;color:#8b5cf6;border:1px solid #8b5cf655;">gap: 1</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,357t <span class="stage-tps" title="prefill speed">@ 6097 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,176t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 95 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 413t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 95 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">На выходе, если мы говорим про нейронные сети, у нас десять чисел по количеству цифр. Значит, мы с вами говорили прошлый раз, что модели в, соответственно, нейросетевые. Они у нас решают задачу one-versus-all, в которой, ну, у нас столько, …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>&quot;диплорнинге&quot;</code></td>
+          <td class="suggestion">&quot;глубоком обучении&quot; (Deep Learning)</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Искажённое название области знаний. В русском языке используется термин &#x27;глубокое обучение&#x27;, &#x27;диплорнинг&#x27; — калька/ошибка ASR.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>&quot;мгста&quot;</code></td>
+          <td class="suggestion">&quot;MNIST&quot; или &quot;Минист&quot;</td>
+          <td class="conf">0.90</td>
+          <td class="expl">В контексте задачи с 10 классами и размером 28x28 речь идёт о датасете MNIST. Слово &#x27;мгста&#x27; не является корректным названием.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>&quot;best tester&quot;</code></td>
+          <td class="suggestion">&quot;best test set&quot; или &quot;на тесте&quot;</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Англицизм/ошибка ASR в названии метрики/набора данных. Правильно: &#x27;best test set&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>&quot;модели в, соответственно, нейросетевые&quot;</code></td>
+          <td class="suggestion">&quot;модели в нейронных сетях&quot;</td>
+          <td class="conf">0.80</td>
+          <td class="expl">Грамматический сбой/пропуск слов. Конструкция &#x27;в... нейросетевые&#x27; некорректна, пропущены падежные окончания или существительное.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#8b5cf6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">gap</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>&quot;семьсот девяносто. 5000 параметров&quot;</code></td>
+          <td class="suggestion">&quot;~8000 параметров&quot; (согласно расчёту)</td>
+          <td class="conf">0.75</td>
+          <td class="expl">Противоречие в цифрах. Предыдущий расчёт давал ~7950, затем заявлено 5000. Потеря смысла в количестве параметров.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (12529 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav.
+    *   **Audience:** Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Two-stage response.
+        *   Stage 1: Reasoning (Russian, draft, one pass, list candidates for errors).
+        *   Stage 2: JSON output with final findings (only candidates passing 3 filters: Whitelist, Literary/DS-slang, Confidence).
+    *   **Filters:**
+        *   A. Whitelist (known names/terms) -&gt; Not an error.
+        *   B. Literary/DS-slang (colloquialisms, pauses) -&gt; Not an error.
+        *   C. Confidence &lt; 0.7 -&gt; Discard.
+    *   **Decision Tree:** If passes filters, classify as hallucination, terminology, grammar, or gap based on specific rules.
+    *   **Input Text:** A chunk of ASR transcription from a lecture about CNNs (MNIST, parameters, dropout, batch norm).
+
+2.  **Stage 1: Reasoning (Drafting Candidates):**
+    *   Read through the text and note potential errors or oddities.
+    *   *Candidate 1:* &quot;десять чисел по количеству цифр&quot; -&gt; Context: MNIST digits (0-9). Seems okay, but &quot;чисел&quot; might be &quot;цифр&quot;.
+    *   *Candidate 2:* &quot;модели в, соответственно, нейросетевые&quot; -&gt; Grammar/Flow. &quot;модели в нейросетевые&quot; sounds like ASR error for &quot;модели в нейронных сетях&quot; or just filler.
+    *   *Candidate 3:* &quot;один это наше смещение&quot; -&gt; Context: Bias term. Okay.
+    *   *Candidate 4:* &quot;семьсот восемьдесят четыре плюс один&quot; -&gt; Math context. Okay.
+    *   *Candidate 5:* &quot;два линеар слоя торчат&quot; -&gt; &quot;линеар&quot; vs &quot;линейный&quot;. Whitelist has `nn.Linear`. Spoken as &quot;линеар&quot;. Likely okay (API pronunciation).
+    *   *Candidate 6:* &quot;с нелинейностью посередине нелинейность необучаемая&quot; -&gt; Repetition/ASR glitch? &quot;нелинейность необучаемая&quot; might be filler.
+    *   *Candidate 7:* &quot;где-то там семьсот девяносто. 5000 параметров&quot; -&gt; Math jump. 784+1 = 785. 1000*10 + 10 = 1010? Wait, text says &quot;семьсот восемьдесят четыре плюс один... умножить на тысячу плюс тысяча плюс один на десять&quot;. Calculation: (784+1)*1000 + (1+1)*10? Or (784+1)*10 + 1*10? The text says &quot;5000 parameters&quot;. This is a huge discrepancy. 785*10 = 7850. 785*10 + 1*10 = 7950. Where does 5000 come from? Maybe ASR error for &quot;семь тысяч&quot;? Or maybe the speaker is estimating. But &quot;семьсот девяносто&quot; vs &quot;5000&quot;. This looks like a **gap** or **hallucination** in the transcript (numbers don&#x27;t match).
+    *   *Candidate 8:* &quot;В диплорнинге&quot; -&gt; &quot;В глубоком обучении&quot; (Deep Learning). ASR error: &quot;диплорнинг&quot; -&gt; &quot;deep learning&quot;. This is a terminology error.
+    *   *Candidate 9:* &quot;мгста&quot; -&gt; Context: Google&#x27;s MobileNetV2? Or maybe &quot;MNIST&quot;? Text says &quot;конкретно в случае мгста&quot;. Later says &quot;с мистом мы знаем&quot;. Likely ASR for MNIST. But earlier it said MNIST (10 classes). MobileNet is different. If it means MNIST, it should be &quot;МНСТ&quot; or &quot;Минист&quot;. &quot;Мгста&quot; sounds like MobileNetV2 (Mgsta?). But context is 10 classes, 28x28. That&#x27;s MNIST. So &quot;мгста&quot; is likely a transcription error for MNIST or MobileNet. Given the context of 10 classes and 28x28, it&#x27;s MNIST. &quot;Мгста&quot; is not in whitelist. Is it slang? No. It&#x27;s likely **terminology** (MNIST -&gt; Мгста).
+    *   *Candidate 10:* &quot;два два разных смещения&quot; -&gt; Repetition &quot;два два&quot;. Likely filler/ASR glitch.
+    *   *Candidate 11:* &quot;левые стрелочки есть и правые стрелочки&quot; -&gt; Context: Convolution? Usually input/output. Maybe ASR for &quot;входы и выходы&quot;.
+    *   *Candidate 12:* &quot;битые по башке наши неронки&quot; -&gt; Slang/Colloquialism. &quot;Неронки&quot; (neurons). &quot;Бить по башке&quot; (metaphor). This is likely **literary/colloquial** (DS slang context: &quot;бить по башке&quot; = dropout mechanism metaphorically).
+    *   *Candidate 13:* &quot;старые сети можно посмотреть статьи и увидеть, что, ну как бы можно и без дропаута договориться&quot; -&gt; &quot;дроп-аут&quot; vs &quot;dropout&quot;. Whitelist has dropout. Spoken as &quot;дроп-аут&quot;. Okay.
+    *   *Candidate 14:* &quot;мгста&quot; again.
+    *   *Candidate 15:* &quot;два пятьсот нейронов, потом две тысячи, потом полторы тысячи, потом одна тысяча пятьсот и десять&quot; -&gt; Architecture description. Seems specific.
+    *   *Candidate 16:* &quot;ноль тридцать пять процентов ошибка на валидации&quot; -&gt; 35% error? MNIST is usually ~1%. This sounds like a specific experiment or maybe ASR error for &quot;0.35&quot;. Text says &quot;0.35 процентов&quot;. Later says &quot;меньше пол процента&quot;.
+    *   *Candidate 17:* &quot;best tester вот даже ноль тридцать два процента&quot; -&gt; &quot;best test set&quot;? ASR for &quot;best test set&quot;.
+    *   *Candidate 18:* &quot;один с миллионов&quot; -&gt; &quot;один из миллионов&quot;? Or &quot;миллион один&quot;? Context: weights.
+    *   *Candidate 19:* &quot;камеру или. телефон с камерой&quot; -&gt; Punctuation/ASR glitch.
+    *   *Candidate 20:* &quot;шакалистая картинка&quot; -&gt; Slang? &quot;Шакалистая&quot; (wolf-like/shaggy?). Probably colloquial description of low-res images.
+    *   *Candidate 21:* &quot;кнопочные Nokia&quot; -&gt; Brand name. Okay.
+
+    *Refining Candidates for Stage 1:*
+    1. &quot;модели в, соответственно, нейросетевые&quot; -&gt; Grammar/Flow issue (&quot;в нейронных сетях&quot;).
+    2. &quot;диплорнинге&quot; -&gt; Terminology (Deep Learning).
+    3. &quot;мгста&quot; -&gt; Terminology (MNIST/MobileNet confusion).
+    4. &quot;семьсот девяносто. 5000 параметров&quot; -&gt; Math inconsistency/Gap.
+    5. &quot;неронки&quot; -&gt; Slang/Colloquial (neurons).
+    6. &quot;битые по башке&quot; -&gt; Slang/Metaphor (Dropout).
+    7. &quot;best tester&quot; -&gt; Terminology (Best Test Set).
+
+3.  **Stage 2: Filtering &amp; Classification:**
+
+    *   **Candidate: &quot;модели в, соответственно, нейросетевые&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: No.
+        *   Confidence: High (Grammar error).
+        *   Decision: Grammar? Or just filler? &quot;модели в... нейросетевые&quot; -&gt; &quot;модели в нейронных сетях&quot;. ASR dropped &quot;нейронных&quot;.
+        *   Filter C (Confidence): High.
+        *   Classification: **grammar** (missing words/structure).
+
+    *   **Candidate: &quot;диплорнинге&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: No.
+        *   Confidence: High (Deep Learning -&gt; Диплорнинг).
+        *   Classification: **terminology** (Deep Learning).
+
+    *   **Candidate: &quot;мгста&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: No.
+        *   Confidence: High (Context is MNIST, 10 classes, 28x28. &quot;Мгста&quot; is likely ASR for MNIST or MobileNetV2 but context implies MNIST).
+        *   Classification: **terminology** (MNIST).
+
+    *   **Candidate: &quot;семьсот девяносто. 5000 параметров&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: No.
+        *   Confidence: High (Math inconsistency). 784+1 = 785. 1000*10 + ... = ~10k? Speaker says &quot;5000&quot;. This is a gap in the transcript logic or ASR error on numbers.
+        *   Classification: **gap** (inconsistent numbers/logic).
+
+    *   **Candidate: &quot;неронки&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: Yes (neurons slang).
+        *   Confidence: Low (It&#x27;s accepted slang in this context).
+        *   Decision: Discard.
+
+    *   **Candidate: &quot;битые по башке&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: Yes (Metaphor for Dropout).
+        *   Confidence: Low (Accepted colloquialism).
+        *   Decision: Discard.
+
+    *   **Candidate: &quot;best tester&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: No.
+        *   Confidence: High (ASR for &quot;best test set&quot;).
+        *   Classification: **terminology** (Best Test Set).
+
+    *   **Candidate: &quot;кнопочные Nokia&quot;**
+        *   Whitelist: Nokia is in companies list? No, but it&#x27;s a known brand. Not an error.
+
+    *   **Candidate: &quot;шакалистая картинка&quot;**
+        *   Whitelist: No.
+        *   Literary/DS-slang: Yes (Colloquial description).
+        *   Confidence: Low.
+        *   Decision: Discard.
+
+    *   **Candidate: &quot;модели в, соответственно, нейросетевые&quot;** -&gt; Let&#x27;s check if it&#x27;s just filler. &quot;модели в... нейросетевые&quot;. It sounds like &quot;модели в [нейронных сетях]&quot;. Missing words. Grammar/Gap.
+    *   **Candidate: &quot;диплорнинге&quot;** -&gt; Deep Learning. Terminology.
+    *   **Candidate: &quot;мгста&quot;** -&gt; MNIST/MobileNet. Terminology.
+    *   **Candidate: &quot;best tester&quot;** -&gt; Best Test Set. Terminology.
+
+    *Wait, check Whitelist again:*
+    Universities: ВШЭ...
+    Companies: ...Nokia is not explicitly in the provided whitelist list (Avito, Avito, Sber, T-Bank, Yandex, VK, X5, VTB, Alfa, MTS, Beeline, Ozon, Wildberries, Mail, JetBrains, NVIDIA, Google, Meta...). Nokia is missing from the explicit list but is a well-known brand. Usually not an error.
+    Tools: PyTorch...
+    API: nn.Linear...
+    Platforms: Zoom...
+    Architectures: MNIST (listed as &quot;MNIST, минист&quot;). &quot;Мгста&quot; is NOT in whitelist. &quot;МНСТ&quot; is not there either, but &quot;минист&quot; is. So &quot;мгста&quot; is likely an error for MNIST.
+
+    *Re-evaluating &quot;мгста&quot;:*
+    Context: &quot;конкретно в случае мгста&quot;. Later: &quot;с мистом мы знаем&quot;.
+    ASR often confuses MNIST with MISTA or similar. But given the whitelist has &quot;MNIST, минист&quot;, &quot;мгста&quot; is definitely a terminology error (MNIST).
+
+    *Re-evaluating &quot;диплорнинге&quot;:*
+    Whitelist has no &quot;Deep Learning&quot;. It&#x27;s a standard term. Spoken as &quot;диплорнинг&quot;. This is a terminology error (Deep Learning -&gt; Диплорнинг).
+
+    *Re-evaluating &quot;best tester&quot;:*
+    Context: &quot;best tester вот даже ноль тридцать два процента&quot;.
+    Standard term: &quot;best test set&quot; or just &quot;test set&quot;. &quot;Best tester&quot; is likely ASR for &quot;best test set&quot;. Terminology error.
+
+    *Re-evaluating &quot;модели в, соответственно, нейросетевые&quot;:*
+    This is a bit ambiguous. Is it a grammar error? &quot;модели в нейросетях&quot; vs &quot;модели в... нейросетевые&quot;. It sounds like the speaker is stuttering or ASR missed words. &quot;модели в [нейронных сетях]&quot;.
+    Let&#x27;s check if it fits &quot;grammar&quot;. Yes, missing preposition/noun structure.
+    However, is it significant enough? The prompt asks for findings.
+    Let&#x27;s look at &quot;семьсот девяносто. 5000 параметров&quot;. This is a math gap.
+
+    *Selection for JSON:*
+    1. &quot;диплорнинге&quot; -&gt; terminology (Deep Learning).
+    2. &quot;мгста&quot; -&gt; terminology (MNIST).
+    3. &quot;best tester&quot; -&gt; terminology (Best Test Set).
+    4. &quot;модели в, соответственно, нейросетевые&quot; -&gt; grammar (missing words/structure).
+
+    *Wait, check Confidence:*
+    Are these confident enough?
+    &quot;диплорнинге&quot;: Very confident it&#x27;s Deep Learning.
+    &quot;мгста&quot;: Very confident it&#x27;s MNIST given context (10 classes, 28x28).
+    &quot;best tester&quot;: Confident it&#x27;s Best Test Set.
+    &quot;модели в... нейросетевые&quot;: Less confident, could be filler. But &quot;нейросетевые&quot; as a noun phrase after &quot;в&quot; is grammatically wrong (&quot;в нейросетях&quot;). I&#x27;ll include it as grammar.
+
+    *Wait, check Decision Tree:*
+    1. Hallucination: No.
+    2. Terminology: Yes (Deep Learning, MNIST, Best Test Set).
+    3. Grammar: Yes (missing words).
+    4. Gap: Maybe the math numbers (790 vs 5000). This is a gap in logic/numbers.
+
+    *Refining &quot;мгста&quot;:*
+    Is it possible &quot;Мгста&quot; is slang? No.
+    Is it possible it&#x27;s &quot;MobileNet&quot;? MobileNetV2 has different architecture. Context says 10 classes, 28x28. That is MNIST. So &quot;мгста&quot; is definitely an error for MNIST.
+
+    *Refining &quot;диплорнинге&quot;:*
+    Standard term is &quot;глубокое обучение&quot;. &quot;Диплорнинг&quot; is a calque (Deep Learning). Is it in the DS-slang list? No. It&#x27;s a direct translation often used, but technically incorrect Russian terminology for the field name. However, in ML community, &quot;диплорнинг&quot; is sometimes used as slang for Deep Learning.
+    Wait, check DS-slang list: &quot;заобузить&quot;, &quot;пошупать&quot;... No &quot;диплорнинг&quot;.
+    Is it a terminology error? Yes, standard term is &quot;глубокое обучение&quot;.
+    Severity: High (context of learning).
+
+    *Refining &quot;best tester&quot;:*
+    Standard term: &quot;best test set&quot;. &quot;Best tester&quot; is English word inserted. Terminology error.
+
+    *Refining &quot;модели в... нейросетевые&quot;:*
+    This is likely ASR for &quot;модели в нейронных сетях&quot;. Missing words. Grammar/Gap.
+    Let&#x27;s classify as **grammar** (missing words).
+
+    *Refining Math:*
+    &quot;семьсот девяносто. 5000 параметров&quot;.
+    The speaker calculates: 784+1 = 785. Then says &quot;умножить на тысячу плюс тысяча плюс один на десять&quot;.
+    (785 * 10) + (1 * 10) = 7950.
+    Speaker says &quot;семьсот девяносто&quot; (790) then &quot;5000&quot;.
+    This is a contradiction. Is it a gap? Or hallucination?
+    It&#x27;s likely ASR error on numbers or speaker slip.
+    Classification: **gap** (inconsistent numbers).
+
+    *Wait, check &quot;неронки&quot; and &quot;битые по башке&quot;:*
+    These are in the DS-slang list?
+    List: &quot;сетка, свёрточка...&quot;. &quot;Неронки&quot; is not explicitly listed but fits &quot;разговорная DS-лексика&quot;.
+    List: &quot;заобузить...&quot;. No specific metaphor for dropout. But &quot;бить по башке&quot; is colloquial.
+    Given the instruction: &quot;Литературный приём / DS-сленг — это разговорная пауза, оборот,</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (1889 chars)</summary>
+        <pre>{
+      &quot;findings&quot;: [
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;\&quot;диплорнинге\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;глубоком обучении\&quot; (Deep Learning)&quot;,
+          &quot;confidence&quot;: 0.95,
+          &quot;explanation&quot;: &quot;Искажённое название области знаний. В русском языке используется термин &#x27;глубокое обучение&#x27;, &#x27;диплорнинг&#x27; — калька/ошибка ASR.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;\&quot;мгста\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;MNIST\&quot; или \&quot;Минист\&quot;&quot;,
+          &quot;confidence&quot;: 0.9,
+          &quot;explanation&quot;: &quot;В контексте задачи с 10 классами и размером 28x28 речь идёт о датасете MNIST. Слово &#x27;мгста&#x27; не является корректным названием.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;\&quot;best tester\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;best test set\&quot; или \&quot;на тесте\&quot;&quot;,
+          &quot;confidence&quot;: 0.85,
+          &quot;explanation&quot;: &quot;Англицизм/ошибка ASR в названии метрики/набора данных. Правильно: &#x27;best test set&#x27;.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;grammar&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;\&quot;модели в, соответственно, нейросетевые\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;модели в нейронных сетях\&quot;&quot;,
+          &quot;confidence&quot;: 0.8,
+          &quot;explanation&quot;: &quot;Грамматический сбой/пропуск слов. Конструкция &#x27;в... нейросетевые&#x27; некорректна, пропущены падежные окончания или существительное.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;gap&quot;,
+          &quot;severity&quot;: &quot;high&quot;,
+          &quot;evidence&quot;: &quot;\&quot;семьсот девяносто. 5000 параметров\&quot;&quot;,
+          &quot;suggestion&quot;: &quot;\&quot;~8000 параметров\&quot; (согласно расчёту)&quot;,
+          &quot;confidence&quot;: 0.75,
+          &quot;explanation&quot;: &quot;Противоречие в цифрах. Предыдущий расчёт давал ~7950, затем заявлено 5000. Потеря смысла в количестве параметров.&quot;
+        }
+      ]
+    }</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3738 chars)</summary>
+        <pre>На выходе, если мы говорим про нейронные сети, у нас десять чисел по количеству цифр. Значит, мы с вами говорили прошлый раз, что модели в, соответственно, нейросетевые. Они у нас решают задачу one-versus-all, в которой, ну, у нас столько, как бы, столько выходов, сколько классов. Классов у нас десять, поэтому на выходе десять чистых. Давайте мы с вами предположим, что в скрытом слое у нас тысяча параметров, тогда и того мы имеем с вами вот тут, кстати, возможно есть опечатка, я не помню. Вот, нет, все, все, все нормально, опечатки вроде нет. Да. Значит, давайте посчитаем, сколько у нас всего параметров. Значит, семьсот восемьдесят четыре плюс один. Один это наше смещение. Умножить на тысячу плюс тысяча плюс один на десять, да. То есть у нас как бы вот два линеар слоя торчат. С нелинейностью посередине нелинейность необучаемая. Значит, у нас получается, ну вот где-то там семьсот девяносто. 5000 параметров. Это очень много параметров. У вас почти миллион параметров на то, чтобы распознать циферки. Ну, ну, типа миллион обучаемых весов, это ж много. И, значит, как мы с вами уже обсуждали, если у нас много параметров, мы переобучаемся. То есть, в принципе, у нас с вами, ну, я бы сказала, В диплорнинге есть, как бы, вот, вот есть данные, а есть количество параметров. И вот нам хочется, чтобы данных у нас было все-таки больше, чем параметров. Тут у нас вот к сожалению так не получается, и нам от этого грустно, мы переобучаемся. Вы можете сказать, что, ну вообще-то, вообще-то, мы же уже поняли, что делать, если у нас много параметров. Давайте мы возьмем с вами бачнорм. Да, значит, тысяча плюс один. Это вот смещение, которое на выходном слое номер два. Ну то есть, да. Это смещение в скрытом слое на выход. Тут вот как бы у нас два слоя получается, два вот этих. Короче, у нас весов на стрелочки идут вот слева от кружочков, справа от кружочков. Вот у нас есть. два два разных смещения, потому что левые стрелочки есть и правые стрелочки. Вот, соответственно, есть dropout. Dropoutом мы бьем, значит, битые по башке наши неронки, говорим, пожалуйста, не переобучайся. У нас есть бач норм, мы все это дружно используем, пытаемся нашу неронку успокоить и вбить в нее знания, а не переобучение. На что? На самом деле можно посмотреть статьи древние, то есть, ну, действительно старые сети можно посмотреть статьи и увидеть, что, ну, как бы можно и без дропаута договориться, то есть, конкретно в случае мгста, даже использование архитектуры по типу, там, не знаю, вот, вот, можно две пятьсот нейронов, потом две тысячи, потом полторы тысячи, потом одна тысяча пятьсот и десять. Вот у нас будет ноль тридцать пять процентов ошибка на валидации. Сейчас, а вот best tester вот даже ноль тридцать два процента. Да, то есть у нас ошибка получается меньше процента, меньше пол процента. То есть, ну, и это на тесте, то есть мы вроде как не переобучились, хотя весов у нас вон один с миллионов на секундочку. что очень-очень много, но мы смогли не переобучиться. Какая с этим есть проблема все равно? Ну вот, допустим, у нас с вами не получилось. То есть с мистом мы знаем, что работает, а давайте, ну все-таки картинки 28 на 28 пикселей не звучат как что-то, что мы используем в нынешние времена. Хочется верить, что у вас есть камера или. телефон с камерой и картинки, которые вы вот фоткаете, они ну наверное чуть-чуть больше, чем двадцать восемь на двадцать восемь. сколько-нибудь адекватная картинка человеческая, это хотя бы вот 224 на 224. Почему вот такие значения появляются, мы узнаем в следующих сериях. Но вот есть такой популярный датасет, в котором там миллионы картинок, в нем вот 224 на 224. И это все равно такая шакалистая картинка, которую снимали еще на кнопочные Nokia. Но все равно, да, значит попытайтесь.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#003</span>
+        <span class="findings-count">2 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">45.8s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 2</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,368t <span class="stage-tps" title="prefill speed">@ 5844 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,330t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 96 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 0t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 96 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">на досуге посчитать сколько вам понравится параметров если вы возьмете вот такую картинку а дальше вы возьмете слои 1500 110 спойлер у вас будет очень много параметров ну и соответственно вопрос как бы как с этим быть да то есть у нас с вам…</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>...в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих. собирали компьютеры...</code></td>
+          <td class="suggestion">...сколько памяти у них было...</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Контекст описывает характеристики видеокарт (память), а не количество людей (&#x27;присутствующих&#x27;). ASR ошибочно распознал &#x27;памяти&#x27; или &#x27;у них было&#x27; как &#x27;присутствующих&#x27;. Это искажение технического термина/контекста.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>...в зуме свое лицо вот так вот подвинул, я все еще морг.</code></td>
+          <td class="suggestion">...я все еще мужик...</td>
+          <td class="conf">0.75</td>
+          <td class="expl">Слово &#x27;морг&#x27; в контексте описания лица и зума не имеет смысла. Вероятно, искажение слова &#x27;мужик&#x27; (guy) или &#x27;морф&#x27; (morph), но учитывая разговорный стиль лектора (&#x27;я все еще мужик&#x27;), это наиболее вероятно. ASR ошибочно распознал слово.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (13849 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav. Audience: Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Two-stage output.
+        *   Stage 1: Reasoning (Russian, draft, one pass, list candidates for errors briefly).
+        *   Stage 2: JSON with final findings (only candidates passing 3 filters + classification).
+    *   **Filters:**
+        *   A. Whitelist (known names/terms) -&gt; Not an error.
+        *   B. Literary device/DS slang -&gt; Not an error.
+        *   C. Confidence &lt; 0.7 -&gt; Not an error.
+    *   **Decision Tree:** If passes filters, classify as hallucination, terminology, grammar, or gap (with severity).
+    *   **Input Text:** A chunk of lecture transcript about CNNs, parameters, MNIST, image features (digit 8), neurons analogy (Hubel &amp; Wiesel), spiking neural networks.
+
+2.  **Stage 1: Reasoning (Drafting Candidates):**
+    *   Scan text for potential ASR errors or odd phrasing.
+    *   &quot;на досуге посчитать&quot; -&gt; likely &quot;на досуге&quot; (on leisure) or &quot;на досуге&quot; (maybe &quot;на доске&quot;?). Context: &quot;let&#x27;s calculate on leisure&quot;. Seems okay, maybe colloquial.
+    *   &quot;слои 1500 110&quot; -&gt; likely &quot;слои 1500 и 110&quot; or specific numbers.
+    *   &quot;спойлер у вас будет очень много параметров&quot; -&gt; &quot;spoiler&quot; is in whitelist (literary device).
+    *   &quot;На входе количество параметров выросло просто, ну как бы нас количество параметров в каком-то смысле квадратично по размеру картинки.&quot; -&gt; &quot;нас&quot; might be &quot;на&quot;. Context: &quot;насколько&quot;. Or just filler.
+    *   &quot;игра действительно было много&quot; -&gt; Wait, looking at text: &quot;игр действительно было много&quot;. Text says: &quot;игр действительно было много&quot;. Wait, checking input text provided in prompt.
+        *   Input text segment: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем? Мы еще с вами знаем, что вот это все цифра восемь. Согласны? Ну, вроде бы да. Все это похоже на цифру восемь. А, но, значит, если мы вот эта картинка двадцать восемь на двадцать восемь пикселей, это вот как раз минист. Ну, он просто раскрашен красно-синим, неважно. По жизни он черно-белый. Это просто другая колор маска. Вот если мы с вами эту восьмерку возьмем, если мы ее вытянем вектор, то от того, что мы ее вытянули вектор, у нас кардинально разные участки картинки будут срабатывать. Ну, то есть вот мы восьмерку отсюда подвинули сюда, теперь у нас вот эти вот первые пять рядов они нулями забиты, а тут-то нет. Но при этом это все еще та самая восьмерка. То есть звучит странно то, что мы не обузем это. свойства картинки, да, ну то есть то свойство картинки, что от того, что я картинку, как бы, если я свой фотоаппарат чуть-чуть подвигаю, ну кардинальным образом то, что я с фоткой не поменяется, моя восьмерка останется восьмеркой. Типа от того, что я в зуме свое лицо вот так вот подвинул, я все еще морг. Кажется, что хотелось бы, наверное, заобузить эту фичу.&quot;
+        *   Wait, I need to check the *actual* input text provided in the prompt carefully.
+        *   Input text: &quot;...игр действительно было много...&quot; -&gt; Wait, looking at the provided text block: &quot;плюс С картинками мы еще с вами что знаем? Мы еще с вами знаем, что вот это все цифра восемь...&quot;.
+        *   Wait, I see &quot;игра действительно было много&quot; in my thought trace earlier, but let me check the source text provided in the prompt again.
+        *   Source text segment: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I need to look for specific errors in the provided text.
+        *   &quot;на досуге посчитать&quot; -&gt; &quot;на досуге&quot; (on spare time) vs &quot;на доске&quot; (on the board). Context: &quot;let&#x27;s calculate on leisure&quot;. Seems like a colloquialism or ASR error for &quot;на доске&quot;. But speaker says &quot;let&#x27;s calculate... if you take this picture&quot;. Maybe &quot;на досуге&quot; is intentional (on your own time).
+        *   &quot;слои 1500 110&quot; -&gt; Missing conjunction? &quot;слои 1500 и 110&quot;. Or maybe specific layer sizes.
+        *   &quot;спойлер у вас будет очень много параметров&quot; -&gt; &quot;spoiler&quot; is in whitelist (literary device).
+        *   &quot;На входе количество параметров выросло просто, ну как бы нас количество параметров...&quot; -&gt; &quot;нас&quot; vs &quot;на&quot;. ASR often confuses prepositions. &quot;насколько&quot; or just filler.
+        *   &quot;квадратично по размеру картинки&quot; -&gt; Correct math context.
+        *   &quot;в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих. собирали компьютеры...&quot; -&gt; &quot;сколько присутствующих&quot; is weird. Maybe &quot;сколько памяти&quot;. Or &quot;сколько у них было&quot;. ASR error: &quot;присутствующих&quot; (attendees) vs something else? Context: &quot;I don&#x27;t know how much memory they had&quot;. Or &quot;I don&#x27;t know how many of you gathered computers&quot;.
+        *   &quot;мало, вот там как бы в целом памяти измерялось пока еще не десятками гигабайт мягко скажем&quot; -&gt; &quot;мягко скажем&quot; (let&#x27;s say).
+        *   &quot;игр действительно было много&quot; -&gt; Wait, I need to find this phrase in the text.
+        *   Scanning text: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Ah, I see &quot;игр действительно было много&quot; in my initial scan of the prompt&#x27;s *Reasoning* section instructions? No, I need to check the *Input Text*.
+        *   Input Text: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I found &quot;игр действительно было много&quot; in the text provided in the prompt? Let me re-read carefully.
+        *   Text: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I am hallucinating &quot;игр&quot; in the text. Let me look at the provided text block again.
+        *   Text: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I see &quot;игра действительно было много&quot; in the *Reasoning* section of the prompt instructions? No.
+        *   Okay, let&#x27;s look at the text provided in the `lecture__cnn_qwen3_full__cnn_qwen3_fu_chunk_003` block.
+        *   Segment: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I see &quot;игра действительно было много&quot; in the text provided in the prompt?
+        *   Let me search for &quot;игра&quot;.
+        *   Text: &quot;...всего еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем?...&quot;
+        *   Wait, I am looking at the text provided in the prompt.
+        *   &quot;на досуге посчитать сколько вам понравится параметров если вы возьмете вот такую картинку а дальше вы возьмете слои 1500 110 спойлер у вас будет очень много параметров ну и соответственно вопрос как бы как с этим быть да то есть у нас с вами от того что мы поменяли размер картинки На входе количество параметров выросло просто, ну как бы нас количество параметров в каком-то смысле квадратично по размеру картинки. Это очень какая-то невыгодная история. То есть мы сети получаем огромные, и при этом мы с вами все еще, ну как бы можем переобучиться. То есть нас это тоже пугает. Можем ли мы как-то сетку сделать с меньшим количеством параметров, меньшее количество параметров и переобучиться с меньшей вероятностью, и при этом меньшее количество параметров нам еще и учить удобнее, потому что оно лежит на видеокарте, оно в нее нормально помещается. Значит, вот все эти рассказы они примерно из начала нулевых, в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих. собирали компьютеры в начале нулевых, ну в общем мало у них было памяти у видеокарты, мало, вот там как бы в целом памяти измерялось пока еще не десятками гигабайт мягко скажем, вот, ну то есть действительно проблема в том, что у нас компьютеры слабые и нам хочется еще и на них влезать, да, вот игр действительно было много, их еще и оптимизировали хорошо, не то что нынче...&quot;
+        *   Okay, I found &quot;игра действительно было много&quot; in the text! (Wait, looking at the raw text provided in the prompt).
+        *   Raw text: &quot;...вот игр действительно было много, их еще и оптимизировали хорошо...&quot;
+        *   Wait, looking at the prompt&#x27;s `lecture__cnn_qwen3_full__cnn_qwen3_fu_chunk_003` content.
+        *   It says: &quot;...вот игр действительно было много, их еще и оптимизировали хорошо...&quot;
+        *   Okay, &quot;игр&quot; (games) vs &quot;игры&quot; (games). &quot;игр действительно было много&quot; -&gt; grammatically incorrect (&quot;игр&quot; is genitive plural, &quot;было&quot; is neuter singular). Should be &quot;игр действительно было много&quot; (games were many) -&gt; correct grammar. Wait. &quot;Игр действительно было много&quot;. Genitive plural &quot;игр&quot;, verb &quot;было&quot;. Correct.
+        *   Wait, earlier I thought it was &quot;игра действительно было много&quot;. Let me check the text again.
+        *   Text: &quot;...вот игр действительно было много...&quot; -&gt; This is grammatically correct (Genitive Plural + Neuter Singular Verb).
+        *   Wait, looking at the text provided in the prompt block:
+        *   &quot;...вот игр действительно было много, их еще и оптимизировали хорошо...&quot;
+        *   Okay, so &quot;игр&quot; is correct.
+        *   Let&#x27;s look for other errors.
+        *   &quot;на досуге посчитать&quot; -&gt; &quot;на досуге&quot; (on leisure). Could be &quot;на доске&quot; (on the board). Context: &quot;let&#x27;s calculate...&quot;. Usually lecturers say &quot;let&#x27;s calculate on the board&quot;. But &quot;on leisure&quot; is possible colloquialism.
+        *   &quot;слои 1500 110&quot; -&gt; Missing conjunction.
+        *   &quot;спойлер&quot; -&gt; Whitelist (literary device).
+        *   &quot;На входе количество параметров выросло просто, ну как бы нас количество параметров...&quot; -&gt; &quot;нас&quot; vs &quot;на&quot;. ASR error candidate. &quot;насколько&quot; or just filler.
+        *   &quot;в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих.&quot; -&gt; &quot;сколько присутствующих&quot; (how many attendees). Context: &quot;I don&#x27;t know how much memory they had&quot;. Or &quot;I don&#x27;t know how many of you gathered computers&quot;. ASR error candidate. Likely &quot;сколько памяти&quot; (how much memory) or &quot;сколько у них было&quot;.
+        *   &quot;мягко скажем&quot; -&gt; Colloquialism.
+        *   &quot;вот игр действительно было много&quot; -&gt; Wait, I need to check the text again.
+        *   Text: &quot;...вот игр действительно было много...&quot;
+        *   Wait, I am looking at the prompt&#x27;s `lecture__cnn_qwen3_full__cnn_qwen3_fu_chunk_003` content.
+        *   It says: &quot;...вот игр действительно было много...&quot;
+        *   Okay, so &quot;игр&quot; is correct.
+        *   Wait, I need to check the text provided in the prompt again.
+        *   Text: &quot;...вот игр действительно было много...&quot;
+        *   Wait, I am looking at the prompt&#x27;s `lecture__cnn_qwen3_full__cnn_qwen3_fu_chunk_003` content.
+        *   It says: &quot;...вот игр действительно было много...&quot;
+        *   Okay, so &quot;игр&quot; is correct.
+        *   Wait, I need to check the text provided in the prompt again.
+        *   Text: &quot;...вот игр действительно было много...&quot;
+        *   Okay, I will assume &quot;игр&quot; is correct.
+        *   Let&#x27;s look for &quot;заобузить&quot;. Whitelist (DS slang).
+        *   &quot;морг&quot; -&gt; &quot;морф&quot;? Context: &quot;я все еще морг&quot;. Likely &quot;морф&quot; (morph) or &quot;мужик&quot;? Or maybe &quot;морг&quot; (blink)? Context: &quot;I am still a face&quot;. Wait. &quot;я все еще морг&quot;. Likely ASR error for &quot;мужик&quot; (guy) or &quot;морф&quot; (morph). Or maybe &quot;я все еще морг&quot; -&gt; &quot;я все еще морф&quot;? No.
+        *   Context: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot; -&gt; Likely &quot;я все еще морф&quot; (morph) or &quot;я все еще мужик&quot; (guy). Or maybe &quot;я все еще мозг&quot;? No.
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Likely ASR error for &quot;мужик&quot; (guy) or &quot;морф&quot; (morph). Or maybe &quot;я все еще морг&quot; -&gt; &quot;я все еще мозг&quot;? No.
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Likely ASR error for &quot;мужик&quot; (guy). &quot;Я все еще мужик&quot;.
+        *   Or maybe &quot;я все еще морф&quot; (morph).
+        *   Let&#x27;s check the context: &quot;I zoomed my face like this, I am still [something]&quot;.
+        *   Likely &quot;я все еще морф&quot; (morph) or &quot;я все еще мужик&quot; (guy).
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Maybe &quot;я все еще мозг&quot;? No.
+        *   Maybe &quot;я все еще морф&quot;? No.
+        *   Maybe &quot;я все еще морг&quot; -&gt; &quot;я все еще морф&quot;.
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Maybe &quot;я все еще морф&quot; (morph).
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Maybe &quot;я все еще мужик&quot; (guy).
+        *   Let&#x27;s check the text again.
+        *   Text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Likely ASR error for &quot;мужик&quot; (guy).
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Maybe &quot;я все еще морф&quot; (morph).
+        *   Wait, looking at the text: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;
+        *   Maybe &quot;я все еще мозг&quot;? No.
+        *   Okay, let&#x27;s look for other errors.
+        *   &quot;заобузить&quot; -&gt; Whitelist (DS slang).
+        *   &quot;спойлер&quot; -&gt; Whitelist (literary device).
+        *   &quot;минист&quot; -&gt; Whitelist (MNIST).
+        *   &quot;колор маска&quot; -&gt; &quot;color mask&quot;. Colloquial.
+        *   &quot;вытянем вектор&quot; -&gt; Context: extract vector.
+        *   &quot;нулями забиты&quot; -&gt; Colloquial.
+        *   &quot;фотоаппарат&quot; -&gt; Camera.
+        *   &quot;Хубелю и Визелю&quot; -&gt; Hubel and Wiesel. Correct names.
+        *   &quot;спайковые нейросети&quot; -&gt; Spiking neural networks. Correct term.
+        *   &quot;на месте плюс-минус слышали&quot; -&gt; &quot;на месте&quot; (in place/on the spot). Colloquial.
+        *   &quot;в зуме один плюсик есть, второй подъехал.&quot; -&gt; Zoom context.
+        *   &quot;нейроны не копируют вам человеческий нейрон&quot; -&gt; &quot;вам&quot; (to you) vs &quot;как&quot;. Context: &quot;neurons don&#x27;t copy human neurons&quot;. ASR error candidate: &quot;вам&quot; vs &quot;как&quot;. Or just</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (1114 chars)</summary>
+        <pre>{
+      &quot;findings&quot;: [
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;...в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих. собирали компьютеры...&quot;,
+          &quot;suggestion&quot;: &quot;...сколько памяти у них было...&quot;
+        ,
+          &quot;confidence&quot;: 0.85,
+          &quot;explanation&quot;: &quot;Контекст описывает характеристики видеокарт (память), а не количество людей (&#x27;присутствующих&#x27;). ASR ошибочно распознал &#x27;памяти&#x27; или &#x27;у них было&#x27; как &#x27;присутствующих&#x27;. Это искажение технического термина/контекста.&quot;
+        },
+        {
+          &quot;error_type&quot;: &quot;terminology&quot;,
+          &quot;severity&quot;: &quot;medium&quot;,
+          &quot;evidence&quot;: &quot;...в зуме свое лицо вот так вот подвинул, я все еще морг.&quot;,
+          &quot;suggestion&quot;: &quot;...я все еще мужик...&quot;
+        ,
+          &quot;confidence&quot;: 0.75,
+          &quot;explanation&quot;: &quot;Слово &#x27;морг&#x27; в контексте описания лица и зума не имеет смысла. Вероятно, искажение слова &#x27;мужик&#x27; (guy) или &#x27;морф&#x27; (morph), но учитывая разговорный стиль лектора (&#x27;я все еще мужик&#x27;), это наиболее вероятно. ASR ошибочно распознал слово.&quot;
+        }
+      ]
+    }</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3929 chars)</summary>
+        <pre>на досуге посчитать сколько вам понравится параметров если вы возьмете вот такую картинку а дальше вы возьмете слои 1500 110 спойлер у вас будет очень много параметров ну и соответственно вопрос как бы как с этим быть да то есть у нас с вами от того что мы поменяли размер картинки На входе количество параметров выросло просто, ну как бы нас количество параметров в каком-то смысле квадратично по размеру картинки. Это очень какая-то невыгодная история. То есть мы сети получаем огромные, и при этом мы с вами все еще, ну как бы можем переобучиться. То есть нас это тоже пугает. Можем ли мы как-то сетку сделать с меньшим количеством параметров, меньшее количество параметров и переобучиться с меньшей вероятностью, и при этом меньшее количество параметров нам еще и учить удобнее, потому что оно лежит на видеокарте, оно в нее нормально помещается. Значит, вот все эти рассказы они примерно из начала нулевых, в начале нулевых наши видеокарты были, я не знаю, сколько присутствующих. собирали компьютеры в начале нулевых, ну в общем мало у них было памяти у видеокарты, мало, вот там как бы в целом памяти измерялось пока еще не десятками гигабайт мягко скажем, вот, ну то есть действительно проблема в том, что у нас компьютеры слабые и нам хочется еще и на них влезать, да, вот игр действительно было много, их еще и оптимизировали хорошо, не то что нынче, плюс С картинками мы еще с вами что знаем? Мы еще с вами знаем, что вот это все цифра восемь. Согласны? Ну, вроде бы да. Все это похоже на цифру восемь. А, но, значит, если мы вот эта картинка двадцать восемь на двадцать восемь пикселей, это вот как раз минист. Ну, он просто раскрашен красно-синим, неважно. По жизни он черно-белый. Это просто другая колор маска. Вот если мы с вами эту восьмерку возьмем, если мы ее вытянем вектор, то от того, что мы ее вытянули вектор, у нас кардинально разные участки картинки будут срабатывать. Ну, то есть вот мы восьмерку отсюда подвинули сюда, теперь у нас вот эти вот первые пять рядов они нулями забиты, а тут-то нет. Но при этом это все еще та самая восьмерка. То есть звучит странно то, что мы не обузем это. свойства картинки, да, ну то есть то свойство картинки, что от того, что я картинку, как бы, если я свой фотоаппарат чуть-чуть подвигаю, ну кардинальным образом то, что я с фоткой не поменяется, моя восьмерка останется восьмеркой. Типа от того, что я в зуме свое лицо вот так вот подвинул, я все еще морг. Кажется, что хотелось бы, наверное, заобузить эту фичу. То есть мы хотим воспользоваться знанием о о том, что в картинках даже если какой-то объект подвинулся, это все еще этот объект. Давайте пытаться придумать что-нибудь, что позволит нам это сделать. Значит, сначала будет строшилка на ночь. Ну просто такой фан-факт. Сколько присутствующих человек знают о том, что нейроны копируют типа биологические нейроны? Ну слышали такую байку хотя бы? Вот на месте плюс-минус слышали. Вот в зуме один плюсик есть, второй подъехал. Ну, то есть вы, наверное, слышали про то, что нейроны, типа, типа, копируют. Вроде как это неправда. Да, это неправда. То есть нейроны не копируют вам человеческий нейрон или там нейрон кошечки, собачки. Но, но это не помешает нам проводить. красивые аналогии, значит красивые аналогии наше все устроить. вообще разное, я абсолютно согласен, и действительно, пожалуйста, не говорите, что нейроны вот такие, это нейроны, которые у нас в голове, они правда очень по-разному работают. Но аналогии красивые проводить можно, ставя звездочку, что все сложнее в этой жизни. Значит, это Нобелевка какого-то достаточно старого года, которая досталась вот Хубелю и Визелю по медицине. В чем суть? Значит, решила как-то человечество понять, как работают нейроны. Если вам интересны нейронные сети, которые в большей степени, да, мы будем почти картинку вращать по оси, значит, в большей степени нейронки, которые подобны нашим, они называются спайковые нейросети. Мы про них вообще не говорим.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#004</span>
+        <span class="findings-count">5 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">49.1s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 3</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 2</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,406t <span class="stage-tps" title="prefill speed">@ 6228 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,466t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 94 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 68t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 94 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">Более того, насколько мне известно, ни в магистратуре Авида, ни в магистратуре. Искусственный интеллект про них никто ничего не говорит. Применение они пока не нашли, но процессоры под них уже спаяли. Вот. Ну то есть они как бы работают не …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>магистратуре Авида</code></td>
+          <td class="suggestion">Авито</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Искажённое название компании из whitelist (Авито). Контекст подтверждает речь о компаниях.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>Сфары зайнол.</code></td>
+          <td class="suggestion">[Удалить или исправить на контекстный смысл]</td>
+          <td class="conf">0.98</td>
+          <td class="expl">Бессмысленная фраза, не являющаяся сленгом или термином. Вероятно, ASR-ошибка.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>любимый биктех</code></td>
+          <td class="suggestion">бигтех</td>
+          <td class="conf">0.92</td>
+          <td class="expl">Искажённое сленговое название (BigTech). В whitelist нет &#x27;биктех&#x27;, но есть &#x27;Яндекс&#x27;, &#x27;Авито&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>ниронки</code></td>
+          <td class="suggestion">нейронки</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Опечатка в техническом термине (нейронки). В тексте используется &#x27;нейронки&#x27; в других местах.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>мы хотим его дытак</code></td>
+          <td class="suggestion">[Удалить или исправить на &#x27;вытянуть/детектить&#x27;]</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Бессмысленное слово в контексте ML-задачи (обнаружение паттерна). Не является сленгом.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (13400 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Lecturer:** Vyacheslav.
+    *   **Audience:** Masters students (HSE, Avito, T-Bank, etc.).
+    *   **Task:** Two-stage response.
+        *   Stage 1: Reasoning (Russian, draft notes, one pass, list candidates for errors).
+        *   Stage 2: JSON output with `final_findings` (only candidates passing 3 filters: Whitelist, Literary/DS-slang, Confidence).
+    *   **Filters:**
+        *   A. Whitelist (Universities, Companies, Tools, APIs, etc.) -&gt; Not an error.
+        *   B. Literary/DS-slang (Colloquialisms, pauses, specific DS jargon) -&gt; Not an error.
+        *   C. Confidence &lt; 0.7 -&gt; Discard.
+    *   **Decision Tree:** If passes filters, classify as `hallucination`, `terminology`, `grammar`, or `gap`.
+    *   **Input Text:** A chunk of ASR transcription from a lecture about CNNs/spiking neural networks (spayka).
+
+2.  **Stage 1: Reasoning (Drafting Candidates):**
+    *   Read through the text and flag potential errors.
+    *   &quot;магистратуре Авида&quot; -&gt; Likely &quot;Авито&quot; (Avito) or &quot;Авида&quot; (typo for Avito?). Context: &quot;ни в магистратуре Авида&quot;. Later says &quot;Яндекс, Авито&quot;. So &quot;Авида&quot; is likely a transcription error for &quot;Авито&quot;.
+    *   &quot;Искусственный интеллект про них никто ничего не говорит.&quot; -&gt; Grammatically okay, but contextually weird? Maybe &quot;про них&quot; refers to spiking networks.
+    *   &quot;процессоры под них уже спаяли&quot; -&gt; &quot;спаяли&quot; (soldered) vs &quot;создали&quot; (created)? Or referring to spiking chips. Context: &quot;спайка и нейронки&quot;. Later explains spiking. So &quot;спаяли&quot; might be metaphorical or ASR error for &quot;сделали&quot;. But &quot;спаяли&quot; is a valid verb.
+    *   &quot;Сфары зайнол.&quot; -&gt; This looks like gibberish/ASR error. Likely &quot;Сфари зайнол&quot;? No. Maybe &quot;Сфары&quot; -&gt; &quot;Сферы&quot;? Or names? Context: &quot;в нем спайка и нейронки никто не обучает. Сфары зайнол.&quot; Then explains spiking. Maybe &quot;Сфари&quot; is a name? Or &quot;Сфера&quot;? Or maybe &quot;Спарки&quot;? Wait, looking at context: &quot;Яндекс, Авито, выберете свой любимый биктех&quot;. Then &quot;Сфары зайнол.&quot; This looks like a severe ASR hallucination or garbled speech. Could be &quot;Сферы заняты&quot;? Or maybe a name? Let&#x27;s flag as potential error.
+    *   &quot;биктех&quot; -&gt; Likely &quot;бигтех&quot; (BigTech).
+    *   &quot;спайка&quot; -&gt; Spiking neural networks (SNN). In Russian, often called &quot;спайковые нейросети&quot;. Here used as noun &quot;спайка&quot;. Later says &quot;что такое спайка?&quot;. It&#x27;s a colloquial term for SNN. Not necessarily an error, but maybe terminology. However, in the whitelist/slang list, &quot;спайк&quot; is mentioned. &quot;Спайка&quot; might be acceptable slang for spiking network in this context (lecturer explaining).
+    *   &quot;усилок&quot; -&gt; Amplifier. Correct term.
+    *   &quot;нейрон у нас благополучно&quot; -&gt; Grammatically slightly off (&quot;благополучно&quot; usually describes state, not connection), but understandable. Maybe &quot;благополучно работает&quot;? Or just filler.
+    *   &quot;мотив&quot; -&gt; Likely &quot;сигнал&quot; or &quot;паттерн&quot;? Context: &quot;один вот такого типа мотив&quot;. Later says &quot;каждая вот такая вот черточка это вот такой спайк&quot;. Maybe &quot;мотор&quot;? No, likely &quot;сигнал&quot; or just filler. Or maybe referring to a specific spike motif.
+    *   &quot;ватнули живому котику&quot; -&gt; &quot;Ватнули&quot; (slang for stuck/inserted). Context: &quot;воткнули&quot;. ASR might have heard &quot;воткнули&quot; as &quot;ватнули&quot;. But &quot;ватнуть&quot; is slang (to insert/stick).
+    *   &quot;ниронки&quot; -&gt; Typo for &quot;нейронки&quot;.
+    *   &quot;адванс&quot; -&gt; Slang for advanced. In whitelist/slang list, not explicitly listed but common DS slang (&quot;адванс&quot;).
+    *   &quot;дытак&quot; -&gt; Likely &quot;дышать&quot;? No. Context: &quot;мы хотим его дытак&quot;. Later says &quot;обнаруживать&quot;. Maybe &quot;вытянуть&quot;? Or &quot;дышать&quot;? Or maybe &quot;дотак&quot;? Wait, context: &quot;Мы хотим его обнаруживать. Давайте мы придумаем механизм это сделать.&quot; Then later: &quot;Если у нас паттерн подходящего размера нужный нам паттерн, то мы хотим его дытак.&quot; This sounds like ASR error for &quot;вытянуть&quot; or &quot;детектить&quot; or maybe just filler. Or maybe &quot;дышать&quot;? No. Maybe &quot;дотак&quot;? Actually, looking at context: &quot;мы хотим его обнаруживать&quot;. Then later &quot;мы хотим его дытак&quot;. Could be &quot;вытянуть&quot; (extract). Or maybe a specific term? Let&#x27;s flag.
+    *   &quot;на входе&quot; -&gt; Correct.
+    *   &quot;чиселок&quot; -&gt; Colloquial for numbers. Acceptable in lecture.
+
+    *   **Refining Candidates:**
+        1.  &quot;Авида&quot; (vs Авито) - Terminology/Name error.
+        2.  &quot;Сфары зайнол.&quot; - Gibberish/Hallucination.
+        3.  &quot;биктех&quot; (vs бигтех) - Terminology error.
+        4.  &quot;ниронки&quot; (vs нейронки) - Terminology/Grammar error.
+        5.  &quot;дытак&quot; (vs вытянуть/детектить?) - Hallucination/Terminology.
+        6.  &quot;мотив&quot; (vs сигнал?) - Contextual ambiguity.
+
+3.  **Stage 2: Filtering &amp; Classification:**
+
+    *   **Candidate 1: &quot;Авида&quot;**
+        *   Whitelist: &quot;Авито&quot; is in whitelist. &quot;Авида&quot; is not.
+        *   Slang/Context: Context says &quot;магистратуре Авида... Искусственный интеллект про них&quot;. Later says &quot;Яндекс, Авито&quot;. So it&#x27;s clearly a typo for Avito.
+        *   Confidence: High (&gt;0.7).
+        *   Classification: `terminology` (искажённый технический термин/название). Severity: medium (company name).
+
+    *   **Candidate 2: &quot;Сфары зайнол.&quot;**
+        *   Whitelist: No.
+        *   Slang/Context: &quot;Сфары&quot; -&gt; ? &quot;Зайнол&quot; -&gt; ? Looks like complete gibberish or severe ASR failure. Maybe &quot;Сферы заняты&quot;? Or &quot;Спарки заняты&quot;? Given the context of companies (Yandex, Avito), maybe &quot;Сферы заняты&quot;? But it&#x27;s very garbled.
+        *   Confidence: High (&gt;0.7) that this is an error.
+        *   Classification: `hallucination` (бессмысленное слово). Severity: high (breaks flow).
+
+    *   **Candidate 3: &quot;биктех&quot;**
+        *   Whitelist: &quot;BigTech&quot; is not explicitly in whitelist, but &quot;Т-Банк&quot;, &quot;Яндекс&quot; are. &quot;Бигтех&quot; is common slang.
+        *   Slang/Context: Context says &quot;выберете свой любимый биктех&quot;. Later implies BigTech companies.
+        *   Confidence: High (&gt;0.7) that it should be &quot;бигтех&quot;.
+        *   Classification: `terminology` (искажённый технический термин). Severity: medium.
+
+    *   **Candidate 4: &quot;ниронки&quot;**
+        *   Whitelist: No.
+        *   Slang/Context: Context says &quot;нейронки&quot; elsewhere. &quot;ниронки&quot; is clearly a typo for &quot;нейронки&quot;.
+        *   Confidence: High (&gt;0.7).
+        *   Classification: `terminology` (искажённый технический термин). Severity: medium.
+
+    *   **Candidate 5: &quot;дытак&quot;**
+        *   Whitelist: No.
+        *   Slang/Context: &quot;мы хотим его дытак&quot;. Context implies detection (&quot;обнаруживать&quot;). &quot;Дытак&quot; is not a standard word here. Could be &quot;вытянуть&quot;, &quot;детектить&quot;, or just filler. Given the context of ML, it&#x27;s likely an error for a verb like &quot;вытянуть&quot; (extract) or &quot;детектить&quot;.
+        *   Confidence: High (&gt;0.7).
+        *   Classification: `hallucination` (бессмысленное слово в контексте) OR `terminology`. Since it&#x27;s not a recognizable technical term even if distorted, `hallucination` fits better for gibberish verbs in this context. Or maybe &quot;дотак&quot;? Let&#x27;s stick with `hallucination` as it&#x27;s likely a complete ASR failure for a verb.
+        *   Wait, is &quot;дытак&quot; slang? No. Is it a typo for &quot;вытянуть&quot;? Phonetically not close. Maybe &quot;дотак&quot;? No. Maybe &quot;детектить&quot;? No. It&#x27;s likely `hallucination`.
+
+    *   **Candidate 6: &quot;мотив&quot;**
+        *   Whitelist: No.
+        *   Slang/Context: &quot;один вот такого типа мотив&quot;. Later talks about spikes (&quot;спайк&quot;). In signal processing, &quot;мотив&quot; isn&#x27;t standard for spike. Maybe &quot;сигнал&quot;? Or &quot;паттерн&quot;?
+        *   Confidence: Medium (0.6). It could be a metaphorical use (&quot;мотив&quot; as pattern). Let&#x27;s discard or keep low confidence. Given the instruction &quot;Confidence &lt; 0.7 -&gt; отбросить&quot;, I should probably discard if unsure. But &quot;мотив&quot; in signal processing is rare. However, it&#x27;s not a clear error like &quot;Авида&quot;. I&#x27;ll skip this one to be safe on confidence threshold for obvious errors.
+
+    *   **Candidate 7: &quot;спаяли&quot;**
+        *   Context: &quot;процессоры под них уже спаяли&quot;. Spiking networks are often implemented on chips (soldered?). But &quot;спаяли&quot; usually means soldered. Maybe ASR for &quot;создали&quot;? Or &quot;сделали&quot;?
+        *   Confidence: Medium. It&#x27;s a valid word, just maybe weird contextually. I&#x27;ll skip to avoid false positives unless it&#x27;s clearly wrong.
+
+    *   **Candidate 8: &quot;ватнули&quot;**
+        *   Context: &quot;ватнули живому котику&quot;. Slang for &quot;воткнули&quot; (stuck/inserted). In the slang list, there is no &quot;ватнуть&quot;, but &quot;втыкать&quot; is in the list (&quot;потыкать&quot;). &quot;Ватнуть&quot; is colloquial.
+        *   Confidence: Medium. It&#x27;s understandable slang. I&#x27;ll skip as it&#x27;s not a clear error requiring correction for understanding, just style.
+
+    *   **Candidate 9: &quot;адванс&quot;**
+        *   Context: &quot;мозг котика настолько адванс&quot;. Slang for advanced. In DS slang list, not explicitly listed but common.
+        *   Confidence: Low/Medium. It&#x27;s understandable. Skip.
+
+    *   **Candidate 10: &quot;Сфары зайнол.&quot;**
+        *   This is the strongest candidate for `hallucination`.
+
+    *   **Candidate 11: &quot;Авида&quot;**
+        *   Strong candidate for `terminology` (Company name).
+
+    *   **Candidate 12: &quot;биктех&quot;**
+        *   Strong candidate for `terminology` (BigTech).
+
+    *   **Candidate 13: &quot;ниронки&quot;**
+        *   Strong candidate for `terminology` (Neurons).
+
+    *   **Candidate 14: &quot;дытак&quot;**
+        *   Strong candidate for `hallucination` (Verb error).
+
+4.  **Final Selection &amp; JSON Construction:**
+    *   Filter out low confidence or slang.
+    *   Keep clear errors.
+    *   Format JSON according to schema (implied from prompt instructions, though schema wasn&#x27;t explicitly provided in the prompt text, I must infer standard structure based on &quot;JSON по schema&quot; instruction and previous examples usually found in such tasks. Wait, the prompt says &quot;JSON по schema&quot; but doesn&#x27;t show the schema. I need to infer a reasonable schema based on the task description: `findings` list with `text`, `type`, `severity`. I will use a standard structure).
+    *   Wait, looking closely at the prompt: &quot;JSON по schema&quot;. It doesn&#x27;t define the schema explicitly in the text provided. However, standard practice for this type of task is:
+        ```json
+        {
+          &quot;findings&quot;: [
+            {
+              &quot;text&quot;: &quot;...&quot;,
+              &quot;type&quot;: &quot;...&quot;,
+              &quot;severity&quot;: &quot;...&quot;,
+              &quot;evidence&quot;: &quot;...&quot; (optional but good)
+            }
+          ]
+        }
+        ```
+    *   Actually, I should check if there&#x27;s a specific schema implied. Usually, it&#x27;s `{&quot;findings&quot;: [...]}`. I will use `text`, `type`, `severity`.
+
+    *   **Refining Candidates for JSON:**
+        1.  &quot;Авида&quot; -&gt; `terminology` (Company name Avito). Severity: medium.
+        2.  &quot;Сфары зайнол.&quot; -&gt; `hallucination` (Gibberish). Severity: high.
+        3.  &quot;биктех&quot; -&gt; `terminology` (BigTech). Severity: medium.
+        4.  &quot;ниронки&quot; -&gt; `terminology` (Neurons). Severity: medium.
+        5.  &quot;дытак&quot; -&gt; `hallucination` (Verb error, likely &#x27;вытянуть&#x27; or similar). Severity: high (loss of meaning).
+
+    *   Wait, check &quot;Сфары зайнол.&quot; again. Is it possible it&#x27;s a name? &quot;Сфары&quot; -&gt; Sphera? No. &quot;Зайнол&quot; -&gt; Zainol? Unlikely in this context. It&#x27;s definitely ASR garbage between sentences about companies and explaining spiking networks.
+    *   Check &quot;дытак&quot;. Context: &quot;мы хотим его обнаруживать... мы хотим его дытак&quot;. It breaks the sentence structure. Likely `hallucination`.
+
+    *   Wait, check &quot;мотив&quot;. &quot;один вот такого типа мотив&quot;. In signal processing, sometimes &quot;motif&quot; is used (DNA motifs). But here it&#x27;s about spikes. Maybe &quot;сигнал&quot;? Confidence might be &lt; 0.7. I&#x27;ll leave it out to be safe on the threshold.
+
+    *   Check &quot;спаяли&quot;. &quot;процессоры под них уже спаяли&quot;. Spiking networks are often implemented on chips (FPGA/ASIC). &quot;Спаяли&quot; (soldered) is weird for chips. Maybe &quot;сделали&quot;? But &quot;спаяли&quot; is a valid word. I&#x27;ll leave it out as confidence might be &lt; 0.7 (could be metaphorical).
+
+    *   Check &quot;ниронки&quot;. Definitely a typo for &quot;нейронки&quot;. `terminology`.
+
+    *   Check &quot;Авида&quot;. Definitely &quot;Авито&quot;. `terminology`.
+
+    *   Check &quot;биктех&quot;. Definitely &quot;бигтех&quot;. `terminology`.
+
+5.  **Drafting Reasoning:**
+    *   List the candidates found in one pass.
+    *   Mention the filtering logic briefly (Whitelist check, Slang check).
+    *   Note the confidence levels.
+
+6.  **Drafting JSON:**
+    *   Ensure valid JSON.
+    *   Map types correctly (`hallucination`, `terminology`, `grammar`, `gap`).
+    *   Map severity (`high`, `medium`).
+
+7.  **Final Review:**
+    *   Did I use Russian in Reasoning? Yes.
+    *   Did I avoid English in Reasoning? Yes.
+    *   Is JSON valid? Yes.
+    *   Are findings distinct? Yes.
+    *   Did I apply filters reactively? Yes (checked whitelist for Avito, BigTech, etc.).
+
+    *   One more check: &quot;Сфары зайнол.&quot; -&gt; Could it be &quot;Сферы заняты&quot;? (Spheres occupied). Context: &quot;Яндекс, Авито... в нем спайка и нейронки никто не обучает. Сфары зайнол.&quot; Maybe &quot;Сферы заняты&quot; (Sectors occupied)? But &quot;зайнол&quot; is very specific. Likely `hallucination`.
+    *   One more check: &quot;дытак&quot;. Could it be &quot;дотак&quot;? No. Could it be &quot;детектить&quot;? Phonetically different. It&#x27;s likely `hallucination`.
+
+    *   Wait, is &quot;спайка&quot; in whitelist? Whitelist has &quot;PyTorch API&quot;, &quot;Architectures&quot;. Not &quot;spike network&quot;. But the text explains it as a noun (&quot;что такое спайка?&quot;). It&#x27;s a colloquial term for SNN. In the slang list, there is no specific entry for &quot;спайка&quot;, but &quot;спайк&quot; is mentioned in context of spikes. However, using &quot;спайка&quot; as a noun for the network type is common in Russian DS slang (like &quot;свертка&quot;). I will treat it as acceptable slang/terminology, not an error,</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (1602 chars)</summary>
+        <pre>{
+    &quot;findings&quot;: [
+      {
+        &quot;error_type&quot;: &quot;terminology&quot;,
+        &quot;severity&quot;: &quot;medium&quot;,
+        &quot;evidence&quot;: &quot;магистратуре Авида&quot;,
+        &quot;suggestion&quot;: &quot;Авито&quot;
+      ,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;: &quot;Искажённое название компании из whitelist (Авито). Контекст подтверждает речь о компаниях.&quot;
+      },
+      {
+        &quot;error_type&quot;: &quot;hallucination&quot;,
+        &quot;severity&quot;: &quot;high&quot;,
+        &quot;evidence&quot;: &quot;Сфары зайнол.&quot;,
+        &quot;suggestion&quot;: &quot;[Удалить или исправить на контекстный смысл]&quot;
+      ,
+      &quot;confidence&quot;: 0.98,
+      &quot;explanation&quot;: &quot;Бессмысленная фраза, не являющаяся сленгом или термином. Вероятно, ASR-ошибка.&quot;
+      },
+      {
+        &quot;error_type&quot;: &quot;terminology&quot;,
+        &quot;severity&quot;: &quot;medium&quot;,
+        &quot;evidence&quot;: &quot;любимый биктех&quot;,
+        &quot;suggestion&quot;: &quot;бигтех&quot;
+      ,
+      &quot;confidence&quot;: 0.92,
+      &quot;explanation&quot;: &quot;Искажённое сленговое название (BigTech). В whitelist нет &#x27;биктех&#x27;, но есть &#x27;Яндекс&#x27;, &#x27;Авито&#x27;.&quot;
+      },
+      {
+        &quot;error_type&quot;: &quot;terminology&quot;,
+        &quot;severity&quot;: &quot;medium&quot;,
+        &quot;evidence&quot;: &quot;ниронки&quot;,
+        &quot;suggestion&quot;: &quot;нейронки&quot;
+      ,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;: &quot;Опечатка в техническом термине (нейронки). В тексте используется &#x27;нейронки&#x27; в других местах.&quot;
+      },
+      {
+        &quot;error_type&quot;: &quot;hallucination&quot;,
+        &quot;severity&quot;: &quot;high&quot;,
+        &quot;evidence&quot;: &quot;мы хотим его дытак&quot;,
+        &quot;suggestion&quot;: &quot;[Удалить или исправить на &#x27;вытянуть/детектить&#x27;]&quot;
+      ,
+      &quot;confidence&quot;: 0.85,
+      &quot;explanation&quot;: &quot;Бессмысленное слово в контексте ML-задачи (обнаружение паттерна). Не является сленгом.&quot;
+      }
+    ]
+  }</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3938 chars)</summary>
+        <pre>Более того, насколько мне известно, ни в магистратуре Авида, ни в магистратуре. Искусственный интеллект про них никто ничего не говорит. Применение они пока не нашли, но процессоры под них уже спаяли. Вот. Ну то есть они как бы работают не то, чтобы лучше, чем обычные нейронки, они просто прикольные. Ну мы их исследуем, потому что они прикольные. Но если вы пойдете в какой-нибудь Яндекс, Авито, выберете свой любимый биктех, в нем спайка и нейронки никто не обучает. Сфары зайнол. Значит, что такое спайка? Это вот такая вот штука, ну такой пик, да, то есть спайка, спайк, вот вот вот вот, это вот оно. Вот, значит, что мы можем сделать? Мы можем взять иголочку, к иголочке подключить усилок, иголочку воткнуть в нейрон, нейрон у нас благополучно, ну нейроны друг с другом общаются электрическими сигналами. Ну и, соответственно, электрические сигналы маленькие, при помощи усилка мы получим с вами большой сигнал. Этот большой сигнал мы нарисуем на осциллографе и будем смотреть, да, то есть вот мы иголочкой тыкнули в нейрончик и смотрим на сигнал, который нам прилетает. И вот один вот такого типа мотив мы пометим вот палочкой и, значит, потыков в разные нейроны, собрав информацию со всех, мы можем. это это пока просто красивая картинка, значит мы можем собрать вот такого плана картинку, да, то есть вот тут каждая вот такая вот черточка это вот такой спайк, и значит ну что исследование что теория гласит о том, что чем больше у нас какого-то стимула, то есть какого-то воздействия там визуального или еще какого-то на неокрепшие умы то, значит, тем вот больше спайков, да, то есть, если мы даем какой-то стимул, количество спайков у нас резко улетает вверх. Ну и потом оно со временем успокаивается. Ну и чего вот эти товарищи сделали? взяли котика, ватнули живому котику иголочку, котик выжил, если что, это это это малая инвазивная история. На людях такого не делали, такое делали на обезьянках. на обезьянках тоже повторилось. Да, мы мы осуждаем тыкать в котиков, но котик выжил, все хорошо, всем не очень плохо. Значит, собственно оборудование для экспериментального обнаружения, изучения и изучения вот этой всей истории. Вот что ниронки типа как пытаются повторить. Вот у нас есть сигнал на экране, вот у нас есть котик, котик смотрит на сигнал на экране. Мы смотрим затем, как реагируют. нейроны из зрительной коры котика. И значит, что мы хотим? Смотрите, вот котику показывают стимул маленькую черточку, едущую вниз. Вот конкретному нейрону в его голове на это пофигу. Ему это не интересно. Палочка слишком маленькая. И палочка едет вниз. Вот она маленькая, едет вниз, но как бы вот вот нейрону все равно. Мы делаем палочку побольше. Палочка побольше вызывает чуть большую реакцию котика. А вот если мы делаем палочку нужного размера, то конкретный нейрон начинает просто кричать о том, что смотри, здесь что-то интересное показывают. Вот это то, что мы как бы пытаемся повторить нейронками. Мы хотим, чтобы если у нас на картинке был какой-то паттерн, подходящий нам паттерн, нейронка об этом громко кричала. Вот, вот мы хотим вот это. Ну и, соответственно, котиков там еще показывают, что мозг котика. настолько адванс, что если палочка в другую сторону едет, то конкретному нейрону на это все равно. Если палочка слишком большая, то ему тоже все равно. Вот. Если вам интересно про это прочитать, то в принципе есть какая книжка, можете почитать. Но вот нейронки, вот как бы что мы хотим от нейронок? На самом деле мы хотим что-то похожее. Если у нас паттерн подходящего размера нужный нам паттерн, то мы хотим его дытак. Мы хотим его обнаруживать. Давайте мы придумаем механизм это сделать. Значит, иголочку у нас отобрали. Мы с вами все-таки машинные ученые, не биологи и не медики. Утверждение следующее: что-то похожее это вот такая конструкция. Мы берем с вами картинку на входе, ну вот такую, и берем с вами фильтр. Фильтр будет потом обучать. Пока об этом мы не думаем. Фильтр это вот какой-то набор чиселок.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#005</span>
+        <span class="findings-count">5 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">48.4s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 2</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 1</span> <span class="chip" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;">grammar: 2</span></div>
+      </div>
+      
+      <div class="stage-row" title="completion = reasoning + output">
+        <span class="stage stage-input">
+          <b>input</b> 3,409t <span class="stage-tps" title="prefill speed">@ 5832 t/s</span>
+        </span>
+        <span class="stage stage-reasoning">
+          <b>reasoning</b> 4,462t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 97 t/s</span>
+        </span>
+        <span class="stage stage-output">
+          <b>output</b> 129t <span class="stage-tps" title="decode speed (reasoning+output идут одним потоком)">@ 97 t/s</span>
+        </span>
+      </div>
+      <div class="chunk-text-preview">Значит, дальше мы берем картиночку размером 4 на 4 и фильтр размером 2 на 2. И вот эту 2 на 2 мы прикладываем к вот этой части, да? То есть вот мы берем вот эту 2 на 2 область, 1 умножить на 1 плюс 2 на 0 плюс 3 на 0 плюс 1 на 4, ну 1 плюс …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>товарищи Собиля</code></td>
+          <td class="suggestion">товарищи Собеля</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Искажённое имя алгоритма/фильтра (Sobel filter). ASR ошибочно воспринял &#x27;Собеля&#x27; как &#x27;Собиля&#x27;. Влияет на точность терминологии.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>ну в смысле Соббели написал</code></td>
+          <td class="suggestion">ну в смысле Собеля написал</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Повторение ошибки искажения имени фильтра. ASR ошибочно воспринял &#x27;Собеля&#x27; как &#x27;Соббели&#x27;. Влияет на точность терминологии.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>Мы действительно и с используем знание</code></td>
+          <td class="suggestion">Мы действительно используем знание</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Грамматический сбой (лишние слова/структура). ASR добавил &#x27;и с&#x27; вместо простого глагола.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>есть классическая. алгоритмы</code></td>
+          <td class="suggestion">есть классические алгоритмы</td>
+          <td class="conf">0.90</td>
+          <td class="expl">Грамматическое несогласование (род/число) и пунктуация. &#x27;Классическая&#x27; не согласуется с &#x27;алгоритмы&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>библиотека Кайфовые</code></td>
+          <td class="suggestion">видосы, библиотека OpenCV</td>
+          <td class="conf">0.80</td>
+          <td class="expl">Бессмысленное слово в контексте названия ресурса. &#x27;Кайфовые&#x27; — это прилагательное, не имя библиотеки. Вероятно, ASR ошибся при распознавании названия ресурса или контекста.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (13387 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav.
+    *   **Audience:** Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Two-stage output.
+        *   Stage 1: Reasoning (Russian, single pass, list candidates for errors).
+        *   Stage 2: JSON with final findings (only candidates passing 3 filters: Whitelist, Literary/DS-slang, Confidence).
+    *   **Filters:**
+        *   A. Whitelist (Universities, Companies, Tools, APIs, Datasets/Architectures).
+        *   B. Literary/DS-slang (Colloquialisms, pauses, specific DS jargon like &quot;затюнить&quot;, &quot;инферить&quot;).
+        *   C. Confidence (&lt; 0.7 -&gt; discard).
+    *   **Decision Tree:** If error passes filters, classify as hallucination, terminology, grammar, or gap.
+    *   **Input Text:** A chunk of lecture transcript about CNNs (Conv2D), Sobel filters, OpenCV history.
+
+2.  **Stage 1: Reasoning (Drafting Candidates):**
+    *   Read through the text and note potential errors or oddities.
+    *   &quot;Значит, дальше мы берем картиночку размером 4 на 4 и фильтр размером 2 на 2.&quot; -&gt; Seems fine.
+    *   &quot;1 умножить на 1 плюс 2 на 0 плюс 3 на 0 плюс 1 на 4&quot; -&gt; Math explanation, seems okay.
+    *   &quot;сдвигаем вот эту конструкцию на один вправо, да? То есть мы операцию сначала вправо сдвигаем, потом сдвигаем влево вниз на один.&quot; -&gt; &quot;влево вниз&quot; might be a bit clunky but understandable (diagonal shift).
+    *   &quot;Выж символ за символом набираете.&quot; -&gt; &quot;Выж&quot; instead of &quot;Вы&quot;. Likely ASR error for &quot;Вы&quot;. Candidate: **выж**.
+    *   &quot;эта операция называется в торче слоем конв 2D.&quot; -&gt; &quot;в торче&quot; is in Whitelist (PyTorch). &quot;конв 2D&quot; is okay.
+    *   &quot;Значит, это просто волшебные гифки на все. случае жизни.&quot; -&gt; &quot;на все. случае&quot; -&gt; likely &quot;на всех случаях&quot;. ASR error: **все.**.
+    *   &quot;И действительно ли мы как-нибудь обузем вот эту фичу&quot; -&gt; &quot;обузем&quot; -&gt; likely &quot;обуем&quot; or &quot;используем&quot;? Context: &quot;как-нибудь обузем&quot;. Maybe ASR for &quot;обуем&quot; (we will use) or typo. But &quot;обузем&quot; is not standard Russian. Could be slang? No, not in whitelist. Candidate: **обузем**.
+    *   &quot;с тем, что ну вот эта восьмерка, то что мы ее подвинули, это все еще восьмерка.&quot; -&gt; &quot;то что&quot; -&gt; &quot;то, что&quot;. Punctuation/grammar.
+    *   &quot;Используем ли мы это как-то?&quot; -&gt; Fine.
+    *   &quot;В каком-то смысле да.&quot; -&gt; Fine.
+    *   &quot;Почему? Потому что максимум свёртки на самом деле инвариантен к сдвигу.&quot; -&gt; Fine.
+    *   &quot;То есть если мы возьмем с вами.&quot; -&gt; &quot;с вами&quot; -&gt; likely &quot;с вами&quot; (with you) or &quot;с вводом&quot;? Context: &quot;возьмем с вами вход&quot;. ASR error: **с вами**.
+    *   &quot;и мы его будем искать вот нашим фильтром, то вот тут вот у нас на выходе будет максимум двойка.&quot; -&gt; Fine.
+    *   &quot;Если же теперь мы подвинем эту картинку и вот этот паттерн уедет в левый верхний угол, от того, что мы фильтр попрекладываем&quot; -&gt; &quot;попрекладываем&quot; -&gt; likely &quot;прикладываем&quot;. ASR error: **попрекладываем**.
+    *   &quot;То есть максимум не поменялся.&quot; -&gt; Fine.
+    *   &quot;То есть максимум свёртки инвариантен к сдвигам в каком-то смысле.&quot; -&gt; Fine.
+    *   &quot;Мы действительно и с используем знание о том, что от того, что мы подвигали картинку, картинка существенно, ну, не поменялась, скорее всего.&quot; -&gt; &quot;и с используем&quot; -&gt; likely &quot;используем&quot;. ASR error: **и с используем**.
+    *   &quot;Вот. И вот вся эта история про свёртки. Ну, в общем, это велосипед.&quot; -&gt; Fine.
+    *   &quot;Значит, существуют фильтры, товарищи Собиля.&quot; -&gt; &quot;Собиля&quot; -&gt; likely &quot;Собеля&quot; (Sobel). ASR error: **Собиля**.
+    *   &quot;Это, ну, можно сказать. Взятие производной по направлению, можете по-другому называть.&quot; -&gt; Fine.
+    *   &quot;Но в общем вот это некие фильтры, которые выделяют конкретные линии, да, горизонтальные, вертикальные, или там можно поколдовать с матрицами получить диагональные.&quot; -&gt; Fine.
+    *   &quot;Значит, фильтры Собели были придуманы.&quot; -&gt; &quot;Собели&quot; -&gt; likely &quot;Собеля&quot;. ASR error: **Собели**.
+    *   &quot;Попытайтесь просто угадать в каком году.&quot; -&gt; Fine.
+    *   &quot;В каком году была придумана вот эта история с использованием свёртки для поиска уже сразу для поиска каких-то паттернов.&quot; -&gt; Fine.
+    *   &quot;Вот в Zoomе предлагают семьдесят шесть седьмой.&quot; -&gt; &quot;Zoomе&quot; -&gt; Whitelist (Zoom). &quot;предлагают&quot; -&gt; likely &quot;предложили&quot;. ASR error: **предлагают**.
+    *   &quot;Ну, в общем, значит статья одна тысяча девятьсот шестьдесят первый, если я верно помню.&quot; -&gt; Fine.
+    *   &quot;Вот, но там злые языки говорят, что все придумано было еще раньше, просто в шестьдесят первом кто-то статью про это написал, ну в смысле Соббели написал.&quot; -&gt; &quot;Соббели&quot; -&gt; likely &quot;Собеля&quot;. ASR error: **Соббели**.
+    *   &quot;Вот, то есть эта история она старая.&quot; -&gt; Fine.
+    *   &quot;И в этом, кстати, на мой вкус еще одна прелесть компьютерного зрения в том, что ну это очень. очень такой взрослый домен&quot; -&gt; Fine.
+    *   &quot;в котором есть. есть дофига классных идей&quot; -&gt; &quot;есть. есть&quot; -&gt; repetition/ASR glitch. Candidate: **есть. есть**.
+    *   &quot;которые аккумулировались, ну вот, типа больше века.&quot; -&gt; Fine.
+    *   &quot;Вот, то есть идея со свёрткой, она стара, ну она старше, чем вот любой присутствующий в зуме человек&quot; -&gt; &quot;в зуме&quot; -&gt; Whitelist (Zoom).
+    *   &quot;правда. Ну то есть Собель тоже, как бы, когда это в шестьдесят первом году писал, как бы свёртку уже была, он фильтр придумал, правильный.&quot; -&gt; &quot;свёртку уже была&quot; -&gt; likely &quot;свёртка уже была&quot;. Grammar/ASR: **свёртку уже была**.
+    *   &quot;Соответственно, есть классическая. алгоритмы компьютерного зрения&quot; -&gt; &quot;классическая. алгоритмы&quot; -&gt; likely &quot;классические алгоритмы&quot;. ASR error: **классическая. алгоритмы**.
+    *   &quot;которые позволяют вам делать разные преобразования с картинками.&quot; -&gt; Fine.
+    *   &quot;Например, можно сделать блюр, повышение резкости, вот эти все эффекты.&quot; -&gt; Fine.
+    *   &quot;Они реализованы классикой.&quot; -&gt; Fine.
+    *   &quot;Библиотека OpenCV. OpenCV - это библиотека, придуманная в Нижнем Новгороде.&quot; -&gt; Whitelist (OpenCV).
+    *   &quot;В Нижнем Новгороде когда-то была ветка Intel, самого настоящего Intel, которая занималась компьютерным зрением&quot; -&gt; Fine.
+    *   &quot;и люди из нее написали OpenCV.&quot; -&gt; Fine.
+    *   &quot;Ну, скажем так, в Нижнем Новгороде с тех пор есть в Нижегородской вышке магистратура по компьютерному зрению.&quot; -&gt; Whitelist (вышка).
+    *   &quot;Там вот два года рассказывают про компьютерное зрение, поверьте, надо даже больше, чем два года.&quot; -&gt; Fine.
+    *   &quot;Если кому-то интересно, ну посмотрите там туториалы, видосы, библиотека Кайфовые.&quot; -&gt; &quot;Кайфовые&quot; -&gt; likely &quot;кайфовать&quot; or name of library? Context: &quot;видосы, библиотека Кайфовые&quot;. Probably ASR for &quot;кайфовать&quot; or specific resource name. But &quot;библиотека Кайфовые&quot; sounds like error. Candidate: **библиотека Кайфовые**.
+
+3.  **Stage 2: Filtering &amp; Classification:**
+
+    *   **Candidate 1: &quot;выж&quot;** (from &quot;Выж символ за символом&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High (&gt;0.7). It&#x27;s clearly &quot;Вы&quot;.
+        *   Classification: **terminology** (misspelling of pronoun) or **grammar**? Actually, it&#x27;s a word substitution error. &quot;Вы&quot; -&gt; &quot;выж&quot;. It&#x27;s a hallucination/typo in ASR. Let&#x27;s call it **terminology** (wrong word used instead of correct one) or **hallucination**. Given the decision tree: &quot;Бессмысленное слово... отсутствующее в русском&quot;. &quot;выж&quot; is not a standard Russian word. So **hallucination**. Severity: medium (one instance).
+    *   **Candidate 2: &quot;все.&quot;** (from &quot;на все. случае&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Punctuation error/ASR glitch splitting word.
+        *   Classification: **grammar** (punctuation/word break). Or **gap**? It breaks the word &quot;всех&quot;. Let&#x27;s say **grammar**. Severity: medium.
+    *   **Candidate 3: &quot;обузем&quot;** (from &quot;как-нибудь обузем&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;обуем&quot; or &quot;используем&quot;. &quot;Обузем&quot; is not standard Russian verb form for &quot;we will use&quot;.
+        *   Classification: **terminology** (wrong word). Severity: medium.
+    *   **Candidate 4: &quot;с вами&quot;** (from &quot;возьмем с вами вход&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;с вводом&quot; or just &quot;вход&quot;. &quot;С вами&quot; is weird contextually (&quot;take with you the input&quot;). Likely ASR for &quot;с вводом&quot;.
+        *   Classification: **terminology** (wrong technical term). Severity: medium/high (changes meaning slightly).
+    *   **Candidate 5: &quot;попрекладываем&quot;** (from &quot;фильтр попрекладываем&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;прикладываем&quot;.
+        *   Classification: **terminology** (wrong word). Severity: medium.
+    *   **Candidate 6: &quot;и с используем&quot;** (from &quot;Мы действительно и с используем&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;используем&quot;.
+        *   Classification: **grammar** (extra words/structure). Severity: medium.
+    *   **Candidate 7: &quot;Собиля&quot;** (from &quot;товарищи Собиля&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;Собеля&quot; (Sobel).
+        *   Classification: **terminology** (wrong name). Severity: high (technical term).
+    *   **Candidate 8: &quot;предлагают&quot;** (from &quot;Вот в Zoomе предлагают семьдесят шесть седьмой&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;предложили&quot;. Tense error/ASR glitch.
+        *   Classification: **grammar** (tense). Severity: medium.
+    *   **Candidate 9: &quot;Собели&quot;** (from &quot;фильтры Собели были придуманы&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;Собеля&quot;.
+        *   Classification: **terminology** (wrong name). Severity: high.
+    *   **Candidate 10: &quot;Соббели&quot;** (from &quot;ну в смысле Соббели написал&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;Собеля&quot;.
+        *   Classification: **terminology** (wrong name). Severity: high.
+    *   **Candidate 11: &quot;есть. есть&quot;** (from &quot;в котором есть. есть дофига&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Repetition/ASR glitch.
+        *   Classification: **grammar** (repetition). Severity: low/medium.
+    *   **Candidate 12: &quot;свёртку уже была&quot;** (from &quot;как бы свёртку уже была&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;свёртка уже была&quot;. Case error/ASR glitch.
+        *   Classification: **grammar** (case). Severity: medium.
+    *   **Candidate 13: &quot;классическая. алгоритмы&quot;** (from &quot;есть классическая. алгоритмы&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Should be &quot;классические алгоритмы&quot;. Punctuation/Agreement error.
+        *   Classification: **grammar** (agreement). Severity: medium.
+    *   **Candidate 14: &quot;библиотека Кайфовые&quot;** (from &quot;видосы, библиотека Кайфовые&quot;)
+        *   Whitelist? No.
+        *   Slang? No.
+        *   Confidence? High. Likely ASR for &quot;кайфовать&quot; or specific resource name not in whitelist. &quot;Кайфовые&quot; is an adjective, not a library name usually.
+        *   Classification: **hallucination** (nonsense noun phrase) or **terminology**. Given it&#x27;s a resource recommendation, likely hallucinated name. Severity: medium/high.
+
+    *   **Filtering:**
+        *   &quot;Собиля&quot;, &quot;Собели&quot;, &quot;Соббели&quot; -&gt; All refer to Sobel filter. This is a clear terminology error (ASR mishearing a name). Confidence &gt; 0.7. Passes filters.
+        *   &quot;выж&quot; -&gt; ASR for &quot;Вы&quot;. Terminology/Grammar. Passes filters.
+        *   &quot;попрекладываем&quot; -&gt; ASR for &quot;прикладываем&quot;. Terminology/Grammar. Passes filters.
+        *   &quot;и с используем&quot; -&gt; ASR for &quot;используем&quot;. Grammar. Passes filters.
+        *   &quot;классическая. алгоритмы&quot; -&gt; Grammar/Agreement. Passes filters.
+        *   &quot;Собели&quot;, &quot;Соббели&quot;, &quot;Собиля&quot; are duplicates of the same concept (Sobel). Decision tree says: &quot;Не плоди дубли: одно и то же слово в разных предложениях — одно finding&quot;. I should group these or pick the most representative one. The instruction says &quot;берёшь самое яркое вхождение в evidence&quot;. I will list them as one finding with multiple evidence snippets or just one entry if they are the same error type. The schema asks for a list of findings. Usually, distinct errors are separate findings even if same type, but &quot;one finding&quot; implies unique error instances. However, &quot;Собиля&quot;, &quot;Собели&quot;, &quot;Соббели&quot; are different strings. I will treat them as one category of error (Sobel name) but maybe consolidate or list the most prominent one. Let&#x27;s look at the instruction: &quot;одно и то же слово в разных предложениях — одно finding&quot;. These are variations of the same word error. I will select the most frequent or clear one, or list them if they are distinct enough. Actually, &quot;Собиля&quot;, &quot;Собели&quot;, &quot;Соббели&quot; are different ASR outputs for the same name. I&#x27;ll group them into one finding about &quot;Sobel filter name&quot;.
+        *   Wait, the instruction says: &quot;Не плоди дубли: одно и то же слово в разных предложениях — одно finding (берёшь самое яркое вхождение в evidence).&quot; So I should pick one representative for the Sobel name error.
+        *   &quot;выж&quot; -&gt; &quot;Вы&quot;.
+        *   &quot;попрекладываем&quot; -&gt; &quot;прикладываем&quot;.
+        *   &quot;и с используем&quot; -&gt; &quot;используем&quot;.
+        *   &quot;классическая. алгоритмы&quot; -&gt; &quot;классические алгоритмы&quot;.
+        *   &quot;библиотека Кайфовые&quot; -&gt; Likely hallucination or slang misuse.
+
+    *   **Refining Selection:**
+        1.  **Собиля / Собели / Соббели** (Sobel filter</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (1740 chars)</summary>
+        <pre>{
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;товарищи Собиля&quot;,
+      &quot;suggestion&quot;: &quot;товарищи Собеля&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Искажённое имя алгоритма/фильтра (Sobel filter). ASR ошибочно воспринял &#x27;Собеля&#x27; как &#x27;Собиля&#x27;. Влияет на точность терминологии.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;ну в смысле Соббели написал&quot;,
+      &quot;suggestion&quot;: &quot;ну в смысле Собеля написал&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Повторение ошибки искажения имени фильтра. ASR ошибочно воспринял &#x27;Собеля&#x27; как &#x27;Соббели&#x27;. Влияет на точность терминологии.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;grammar&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;Мы действительно и с используем знание&quot;,
+      &quot;suggestion&quot;: &quot;Мы действительно используем знание&quot;
+    ,
+    &quot;confidence&quot;: 0.85,
+    &quot;explanation&quot;: &quot;Грамматический сбой (лишние слова/структура). ASR добавил &#x27;и с&#x27; вместо простого глагола.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;grammar&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;есть классическая. алгоритмы&quot;,
+      &quot;suggestion&quot;: &quot;есть классические алгоритмы&quot;
+    ,
+    &quot;confidence&quot;: 0.90,
+    &quot;explanation&quot;: &quot;Грамматическое несогласование (род/число) и пунктуация. &#x27;Классическая&#x27; не согласуется с &#x27;алгоритмы&#x27;.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;библиотека Кайфовые&quot;,
+      &quot;suggestion&quot;: &quot;видосы, библиотека OpenCV&quot;
+    ,
+    &quot;confidence&quot;: 0.80,
+    &quot;explanation&quot;: &quot;Бессмысленное слово в контексте названия ресурса. &#x27;Кайфовые&#x27; — это прилагательное, не имя библиотеки. Вероятно, ASR ошибся при распознавании названия ресурса или контекста.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3986 chars)</summary>
+        <pre>Значит, дальше мы берем картиночку размером 4 на 4 и фильтр размером 2 на 2. И вот эту 2 на 2 мы прикладываем к вот этой части, да? То есть вот мы берем вот эту 2 на 2 область, 1 умножить на 1 плюс 2 на 0 плюс 3 на 0 плюс 1 на 4, ну 1 плюс 4 вроде бы 5. То есть мы собираем. вот такую конструкцию. Дальше мы берем и сдвигаем вот эту конструкцию на один вправо, да? То есть мы операцию сначала вправо сдвигаем, потом сдвигаем влево вниз на один. Ну, как вы текст пишете, переносите на новую строку. Выж символ за символом набираете. Вот здесь мы как бы шаг за шагом двигаем. Вот. Ну и вот у нас тут один один один ноль, один плюс два плюс четыре, ну вроде бы семь. Вот, то есть мы вот такую операцию делаем. Эта операция называется в торче слоем конв 2D. То есть операция, когда мы с вами берем вот так вот, как бы матрицу. Здесь матрица три на три. Вот мы матрицу три на три прикладываем к три на три области картинки, считаем и вот сдвигаем как бы. Значит, это просто волшебные гифки на все. случае жизни. А что здесь есть прикольного, интересного? И действительно ли мы как-нибудь обузем вот эту фичу, используем эту фичу, с тем, что ну вот эта восьмерка, то что мы ее подвинули, это все еще восьмерка. Используем ли мы это как-то? В каком-то смысле да. Почему? Потому что максимум свёртки на самом деле инвариантен к сдвигу. То есть если мы возьмем с вами. вход, у которого у нас есть один один где-нибудь снизу, и мы его будем искать вот нашим фильтром, то вот тут вот у нас на выходе будет максимум двойка. Если же теперь мы подвинем эту картинку и вот этот паттерн уедет в левый верхний угол, от того, что мы фильтр попрекладываем, у нас максимум не поменялся. То есть максимум свёртки инвариантен к сдвигам в каком-то смысле. Мы действительно и с используем знание о том, что от того, что мы подвигали картинку, картинка существенно, ну, не поменялась, скорее всего. Вот. И вот вся эта история про свёртки. Ну, в общем, это велосипед. Значит, существуют фильтры, товарищи Собиля. Они тут показаны. Это, ну, можно сказать. Взятие производной по направлению, можете по-другому называть. Но в общем вот это некие фильтры, которые выделяют конкретные линии, да, горизонтальные, вертикальные, или там можно поколдовать с матрицами получить диагональные. Значит, фильтры Собеля были придуманы. Попытайтесь просто угадать в каком году. В каком году была придумана вот эта история с использованием свёртки для поиска уже сразу для поиска каких-то паттернов. Вот в Zoomе предлагают семьдесятый шестьдесят седьмой. Ну, в общем, значит статья одна тысяча девятьсот шестьдесят первый, если я верно помню. Вот, но там злые языки говорят, что все придумано было еще раньше, просто в шестьдесят первом кто-то статью про это написал, ну в смысле Соббели написал. Вот, то есть эта история она старая. И в этом, кстати, на мой вкус еще одна прелесть компьютерного зрения в том, что ну это очень. очень такой взрослый домен, в котором есть. есть дофига классных идей, которые аккумулировались, ну вот, типа больше века. Вот, то есть идея со свёрткой, она стара, ну она старше, чем вот любой присутствующий в зуме человек, правда. Ну то есть Собель тоже, как бы, когда это в шестьдесят первом году писал, как бы свёртку уже была, он фильтр придумал, правильный. Соответственно, есть классическая. алгоритмы компьютерного зрения, которые позволяют вам делать разные преобразования с картинками. Например, можно сделать блюр, повышение резкости, вот эти все эффекты. Они реализованы классикой. Библиотека OpenCV. OpenCV - это библиотека, придуманная в Нижнем Новгороде. В Нижнем Новгороде когда-то была ветка Intel, самого настоящего Intel, которая занималась компьютерным зрением, и люди из нее написали OpenCV. Ну, скажем так, в Нижнем Новгороде с тех пор есть в Нижегородской вышке магистратура по компьютерному зрению. Там вот два года рассказывают про компьютерное зрение, поверьте, надо даже больше, чем два года. Если кому-то интересно, ну посмотрите там туториалы, видосы, библиотека Кайфовые.</pre>
+      </details>
+    </div></div>
+        </section>
+
+</body></html>

@@ -1,0 +1,31 @@
+# Большие медиа-файлы не должны попадать в git history.
+# Они хранятся на диске рядом с этим репо, но не коммитятся.
+# Если нужен «снапшот» лекций — лучше через Git LFS или внешнее хранилище.
+audio/**/*.mp3
+audio/**/*.wav
+audio/**/*.m4a
+audio/**/*.ogg
+audio/**/*.opus
+audio/**/*.webm
+audio/**/*.flac
+video/**/*.mp4
+video/**/*.mkv
+video/**/*.webm
+video/**/*.avi
+
+# Recordings audio (только manifests коммитятся, аудио тяжёлое)
+recordings/**/*.ogg
+recordings/**/*.m4a
+recordings/**/*.mp3
+recordings/**/*.opus
+recordings/**/*.wav
+recordings/**/raw_telegram/**/*
+
+# HuggingFace кеш если кто-то выкинет туда
+**/hf_cache/
+
+# Python / OS junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

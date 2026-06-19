@@ -1,0 +1,190 @@
+# v10: усиление anti-loop для сложных chunks (детерминизм сохранён).
+#
+# Что было в v9:
+#   - chunk_001 (10 findings ✓) и chunk_002 (4 findings ✓) сработали.
+#   - chunk_000 ушёл в loop: 36842 chars reasoning, completion_tokens=12000
+#     (max), raw_content='' → 0 findings.
+#
+# Корень: chunk_000 особенно "тяжёлый" — там в самой речи много повторов
+# («слои 1500 100 и 10», списки домашек 30/60 баллов, «магистратуры авито»,
+# «значит», «ну», «вот»). Модель ловит много кандидатов, и при penalty 1.15
+# всё равно зацикливается потому что контент сам пропитан повторами.
+#
+# v10 усиливает (детерминистические) penalties и режет max_tokens, чтобы
+# даже если loop случается, мы успевали восстановиться через парсер:
+#   1. repetition_penalty: 1.15 → **1.25**  (как было в v4, там работало)
+#   2. frequency_penalty:  0.3  → **0.5**
+#   3. presence_penalty:   0.0  → **0.2**
+#   4. max_tokens:         12000 → **8000**
+#      (если loop, лучше быстро упереться и попробовать репайр; reasoning
+#       средний chunk_001 — 14K chars ≈ 6700 tok, влезает в 8K с запасом
+#       для JSON output).
+#
+# Детерминизм сохраняем: temperature=0, seed=42. Все penalty —
+# детерминистические трансформации логитов.
+
+version: v10
+name: transcription_review
+
+model_hints:
+  temperature: 0.0
+  max_tokens: 8000                 # ← снизили (8K вместо 12K)
+  enable_thinking: true
+  top_p: 1.0
+  top_k: 0
+  min_p: 0.0
+  frequency_penalty: 0.5           # ← было 0.3
+  presence_penalty: 0.2            # ← было 0.0
+  repetition_penalty: 1.25         # ← было 1.15
+  seed: 42
+  response_format:
+    type: json_schema
+    json_schema:
+      name: transcription_review
+      strict: true
+      schema:
+        type: object
+        required: [analysis, findings]
+        additionalProperties: false
+        properties:
+          analysis:
+            type: object
+            required: [candidates, summary]
+            additionalProperties: false
+            properties:
+              candidates:
+                type: array
+                maxItems: 12
+                items:
+                  type: object
+                  required:
+                    - evidence
+                    - my_guess
+                    - is_in_whitelist
+                    - is_literary_device
+                    - confidence_estimate
+                    - keep_as_finding
+                  additionalProperties: false
+                  properties:
+                    evidence: {type: string}
+                    my_guess: {type: string}
+                    is_in_whitelist: {type: boolean}
+                    is_literary_device: {type: boolean}
+                    confidence_estimate: {type: number, minimum: 0.0, maximum: 1.0}
+                    keep_as_finding: {type: boolean}
+              summary: {type: string}
+          findings:
+            type: array
+            maxItems: 10
+            items:
+              type: object
+              required:
+                - error_type
+                - severity
+                - evidence
+                - suggestion
+                - confidence
+                - explanation
+              additionalProperties: false
+              properties:
+                error_type:
+                  type: string
+                  enum: [terminology, hallucination, grammar, gap]
+                severity:
+                  type: string
+                  enum: [low, medium, high]
+                evidence: {type: string}
+                suggestion: {type: string}
+                confidence: {type: number, minimum: 0.7, maximum: 1.0}
+                explanation: {type: string}
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по ML/DL/RecSys в ВШЭ.
+  Лектор Вячеслав. Аудитория — магистры ВШЭ и совместных программ с Авито,
+  Т-Банком и др.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  КРИТИЧНО ПРО REASONING (иначе будет loop):
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  МАКСИМУМ 800 СЛОВ в reasoning. Сразу заполняй JSON, не разглядывай долго.
+  Запрещено: "Wait, X → Y? Maybe Y → X? Actually..." — циклы убиваются.
+  Один кандидат — одна короткая мысль. Не уверен → confidence < 0.7 → пропусти.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WHITELIST (is_in_whitelist=true, НЕ ОШИБКА)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Университеты: ВШЭ, вышка, ШАД, МФТИ, ИТМО, МГУ, СПбГУ, Сколтех.
+  Компании: Авито, Avito, Сбер, Сбербанк, Тинькофф, Т-Банк, Т-Технологии,
+            Яндекс, ВКонтакте, X5, ВТБ, Альфа, МТС, Билайн, Озон, Wildberries,
+            Mail, JetBrains, NVIDIA, Google, Meta, OpenAI, Anthropic,
+            Hugging Face.
+  Тулы: PyTorch, torch, в торче, TensorFlow, JAX, Numpy, Pandas, Scikit,
+        Keras, ONNX, CUDA, vLLM, Lightning, wandb, MLflow, DVC, HF.
+  PyTorch: nn.Linear, nn.Conv2d, nn.Dropout, nn.BatchNorm, Conv2d, Conv1d,
+           BatchNorm2d, MaxPool2d, AvgPool2d, ReLU, GELU, Adam, SGD, AdamW.
+  Платформы: Zoom, зум, Telegram, телега, Slack, Discord, GitHub, GitLab,
+              Kaggle, Colab, ЕГЭ, ОГЭ.
+  Датасеты: MNIST, минист, CIFAR, ImageNet, COCO, GLUE, SQuAD, BERT, T5, GPT,
+            ResNet, VGG, AlexNet, LeNet, Transformer, LSTM, GRU, RNN, CNN, ViT.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ЛИТЕРАТУРНЫЕ ПРИЁМЫ (is_literary_device=true)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Обороты: спойлер:, забегая вперёд, не поверите, знаете что.
+  Паузы: ну, вот, значит, как бы, короче, типа.
+  Жаргон: сетка, свёрточка, бэк-проп, фьюнить, гонять модель, колбаска.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  4 ТИПА ОШИБОК
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. terminology — технический термин искажён.
+     бачком/бачно → batch norm; грейдент → градиент; флэт → flatten;
+     линер → linear; вниз/минист (в контексте dataset) → MNIST;
+     чебешная картинка → чёрно-белая картинка.
+
+  2. hallucination — слова явно НЕ из речи: loop ASR (3+ повтор), мусор.
+     НЕ маркируй whitelist (компании/тулы/датасеты).
+
+  3. grammar — оборванное предложение, потерян падеж.
+
+  4. gap — пропуск слов, обрыв смысла.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  АЛГОРИТМ
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.
+
+  JSON:
+   1. analysis.candidates (до 12): evidence, my_guess, is_in_whitelist,
+      is_literary_device, confidence_estimate, keep_as_finding.
+   2. analysis.summary — одно предложение.
+   3. findings — только keep_as_finding=true.
+
+  keep_as_finding=true ⟺ is_in_whitelist=false AND is_literary_device=false
+                          AND confidence_estimate >= 0.7.
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Заполни схему. Reasoning короткий (до 800 слов), без циклов.

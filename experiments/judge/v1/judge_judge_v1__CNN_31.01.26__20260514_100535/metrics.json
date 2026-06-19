@@ -1,0 +1,47 @@
+{
+  "generated_at": "2026-05-14T10:05:35.066717+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 3,
+  "n_findings_total": 0,
+  "models": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v1"
+  ],
+  "overall_corpus": {
+    "qwen3_5_9b_q4": {
+      "n_chunks": 3,
+      "n_findings_total": 0,
+      "findings_per_chunk": 0.0,
+      "parse_error_rate": 1.0,
+      "elapsed_sec_total": 102.8,
+      "elapsed_sec_per_chunk": 34.3,
+      "count_terminology": 0,
+      "count_hallucination": 0,
+      "count_grammar": 0,
+      "count_gap": 0,
+      "sev_avg_terminology": 0.0,
+      "sev_avg_hallucination": 0.0,
+      "sev_avg_grammar": 0.0,
+      "sev_avg_gap": 0.0
+    }
+  },
+  "per_item": {
+    "qwen3_5_9b_q4": {
+      "lecture________________________________________________CNN___31.01.26___902a101207d9": {
+        "title": "Глубинное обучение Свёрточные нейронные сети (CNN) (31.01.26)",
+        "asr_model": "",
+        "source_kind": "lecture",
+        "n_chunks": 3,
+        "n_findings": 0,
+        "findings_per_chunk": 0.0,
+        "count_terminology": 0,
+        "count_hallucination": 0,
+        "count_grammar": 0,
+        "count_gap": 0
+      }
+    }
+  }
+}

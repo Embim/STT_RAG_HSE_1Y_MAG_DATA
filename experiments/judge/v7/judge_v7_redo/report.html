@@ -1,0 +1,481 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Judge eval — v7</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa;
+  max-width: 1400px; margin: 0 auto;
+}
+h1 { margin: 0 0 8px; font-size: 24px; }
+h2.item-title {
+  margin: 32px 0 16px; padding: 12px 16px;
+  background: #1f2937; color: #fff; border-radius: 8px;
+  font-size: 16px; display: flex; align-items: center; gap: 12px;
+}
+.model-tag {
+  background: #3b82f6; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.item-summary {
+  margin-left: auto; opacity: 0.7; font-size: 13px; font-weight: 400;
+}
+.meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; margin: 16px 0 24px;
+}
+.card {
+  background: #fff; border-radius: 8px; padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.card-title { font-weight: 600; margin-bottom: 12px; color: #1f2937; }
+.card-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats b { font-size: 18px; }
+.card-stats span { font-size: 11px; color: #6b7280; }
+.card-stats .bad b { color: #ef4444; }
+.card-types { font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.chunk {
+  background: #fff; border-radius: 8px; margin-bottom: 10px;
+  padding: 12px 14px; border-left: 4px solid #e5e7eb;
+}
+.chunk-clean { border-left-color: #22c55e; }
+.chunk-ok { border-left-color: #3b82f6; }
+.chunk-warn { border-left-color: #ef4444; background: #fef2f2; }
+.chunk-header {
+  display: flex; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 8px;
+}
+.chunk-num { font-weight: 700; font-size: 13px; color: #6b7280; }
+.findings-count {
+  background: #f3f4f6; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.elapsed { color: #9ca3af; font-size: 11px; }
+.tps {
+  background: #ede9fe; color: #6d28d9;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tokens {
+  color: #6b7280; font-size: 11px; font-family: monospace;
+}
+.parse-error {
+  background: #fee2e2; color: #991b1b;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-family: monospace;
+}
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.empty-chip { background: #f3f4f6; color: #9ca3af; }
+.chunk-text-preview {
+  background: #f9fafb; padding: 8px 10px; border-radius: 4px;
+  font-size: 12px; color: #4b5563; margin-bottom: 10px;
+  font-style: italic; line-height: 1.5;
+}
+table.findings {
+  border-collapse: collapse; width: 100%; margin: 6px 0;
+  font-size: 12px; background: #fff;
+}
+table.findings th, table.findings td {
+  border: 1px solid #e5e7eb; padding: 6px 10px;
+  text-align: left; vertical-align: top;
+}
+table.findings th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.evidence code {
+  background: #fef3c7; padding: 2px 5px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 12px;
+  color: #92400e; white-space: pre-wrap;
+}
+.suggestion {
+  color: #047857; font-weight: 500;
+}
+.conf { text-align: right; font-family: monospace; }
+.expl { color: #4b5563; font-size: 11px; }
+.empty { color: #9ca3af; font-style: italic; }
+details { margin-top: 8px; }
+details summary {
+  cursor: pointer; padding: 4px 8px; background: #f3f4f6;
+  border-radius: 4px; font-size: 12px; color: #4b5563;
+  user-select: none;
+}
+details[open] summary { background: #e5e7eb; }
+details pre {
+  background: #1f2937; color: #e5e7eb; padding: 12px;
+  border-radius: 4px; margin-top: 6px;
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 400px; overflow-y: auto;
+}
+table.candidates {
+  border-collapse: collapse; width: 100%; margin-top: 8px;
+  font-size: 11px; background: #fff;
+}
+table.candidates th, table.candidates td {
+  border: 1px solid #e5e7eb; padding: 4px 8px;
+  vertical-align: middle;
+}
+table.candidates th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+table.candidates tr.candidate-keep td { background: #ecfdf5; }
+table.candidates tr.candidate-drop td { background: #f9fafb; color: #6b7280; }
+table.candidates code {
+  background: #fef3c7; padding: 1px 4px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px;
+  color: #92400e;
+}
+.analysis-summary {
+  margin-top: 8px; padding: 6px 10px;
+  background: #f3f4f6; border-radius: 4px;
+  font-size: 12px; color: #4b5563;
+}
+</style></head><body>
+<h1>LLM-Judge Eval Report</h1>
+<p class="meta">
+  <b>Generated:</b> 2026-05-14T12:23:22.999092+00:00<br>
+  <b>Models:</b> qwen3_5_9b_q4 ·
+  <b>Prompt:</b> v7 ·
+  <b>Items:</b> 1 ·
+  <b>Chunks:</b> 3 (3 с findings) ·
+  <b>Total findings:</b> 24
+</p>
+
+
+<div class="cards">
+        <div class="card">
+          <div class="card-title">qwen3_5_9b_q4</div>
+          <div class="card-stats">
+            <div><b>3</b><span>chunks</span></div>
+            <div><b>24</b><span>findings</span></div>
+            <div><b>8.00</b><span>per chunk</span></div>
+            <div class="">
+              <b>0.0%</b><span>parse err</span>
+            </div>
+            <div><b>97.0s</b><span>avg/chunk</span></div>
+            <div title="completion_tokens / elapsed_sec (output decode rate)">
+              <b>110.3</b><span>tok/s output</span>
+            </div>
+            <div title="всего токенов сгенерировано судьёй">
+              <b>32,113</b><span>tokens out</span>
+            </div>
+          </div>
+          <div class="card-types">
+            <span style="color:#3b82f6">
+              terminology: <b>19</b></span>
+            <span style="color:#ef4444">
+              hallucination: <b>1</b></span>
+            <span style="color:#f59e0b">
+              grammar: <b>4</b></span>
+            <span style="color:#8b5cf6">
+              gap: <b>0</b></span>
+          </div>
+        </div></div>
+
+
+        <section class="item">
+          <h2 class="item-title">
+            <span class="model-tag">qwen3_5_9b_q4</span>
+            Глубинное обучение Свёрточные нейронные сети (CNN) (31.01.26)
+            <span class="item-summary">3 chunks · 24 findings</span>
+          </h2>
+          <div class="chunks">
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#000</span>
+        <span class="findings-count">10 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">107.5s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          110.0 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          11,828 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 10</span></div>
+      </div>
+      <div class="chunk-text-preview"></div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>порог на десятку по домашке уронен до 30 баллов</code></td>
+          <td class="suggestion">уменьшен / снижен</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Контекст указывает на изменение порога оценки, слово &#x27;уронен&#x27; является искажением глагола &#x27;уменьшить&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>если вы прям хотите пожиркачу пойти в них</code></td>
+          <td class="suggestion">пожрать / сделать</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Пожиркачу&#x27; — явное искажение глагола &#x27;пожрать&#x27; (сленг) или &#x27;сделать&#x27;, ASR перекрутил фонетическую структуру.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>либо бак проб и третья домашка это на тексты</code></td>
+          <td class="suggestion">backprop / бэк-проп</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Бак проб&#x27; — искажение термина &#x27;backpropagation&#x27; (бэк-проп), подтверждается контекстом лекции о нейросетях.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>на линер dropout бачнорм полносвязные слои это линер</code></td>
+          <td class="suggestion">linear</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Линер&#x27; — искажение термина &#x27;linear layer&#x27; (линейный слой), указано в примере терминологических ошибок.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>возьмем датасет вниз мы с ним не успели познакомиться</code></td>
+          <td class="suggestion">MNIST / минист</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Вниз&#x27; — искажение названия датасета &#x27;MNIST&#x27;, подтверждается контекстом (письма, цифры) и наличием в whitelist.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>у вас есть чебешная картинка размером 28 на 28 пикселей</code></td>
+          <td class="suggestion">чёрно-белая</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Чебешная&#x27; — искажение описания &#x27;чёрно-белая&#x27;, указано в примере терминологических ошибок.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>операция называется флэтом в торча назвать ее как вам удобно</code></td>
+          <td class="suggestion">flatten</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Флэтом&#x27; — искажение термина &#x27;flatten&#x27;, указано в примере терминологических ошибок.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>вектор в нам пае вы это также делали</code></td>
+          <td class="suggestion">numpy / нас</td>
+          <td class="conf">0.75</td>
+          <td class="expl">&#x27;В нам пае&#x27; — искажение названия библиотеки &#x27;numpy&#x27; или конструкции &#x27;в нас&#x27;, контекст подразумевает инструмент.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>решают задачу в ангар сусом в которой но у нас столько как бы сколько классов</code></td>
+          <td class="suggestion">классификации / авто регрессии</td>
+          <td class="conf">0.75</td>
+          <td class="expl">&#x27;Ангар сусом&#x27; — бессмысленная последовательность слов, контекст классификации MNIST указывает на &#x27;классификации&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>иначе вам ата-та сделают вот было в общем датасет вниз</code></td>
+          <td class="suggestion">штрафуют / отметят</td>
+          <td class="conf">0.70</td>
+          <td class="expl">&#x27;Ата-та&#x27; — искажение слова &#x27;штрафуют&#x27; или &#x27;отметят&#x27; в контексте проверки ЕГЭ/письем.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      
+      
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#001</span>
+        <span class="findings-count">7 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">99.4s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          110.4 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          10,969 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 5</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 1</span> <span class="chip" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;">grammar: 1</span></div>
+      </div>
+      <div class="chunk-text-preview"></div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>возьмем с вами бачном</code></td>
+          <td class="suggestion">BatchNorm</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR заменил технический термин BatchNorm на фонетически похожее слово бачном.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>есть бачно мы все это дружно используем</code></td>
+          <td class="suggestion">BatchNorm</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR заменил технический термин BatchNorm на фонетически похожее слово бачно.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>в случае мне 100 даже использование архитектуры</code></td>
+          <td class="suggestion">MNIST</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR заменил название датасета MNIST на фонетически похожее выражение мне 100.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>это вот как раз вниз но он просто раскрашен</code></td>
+          <td class="suggestion">MNIST</td>
+          <td class="conf">0.90</td>
+          <td class="expl">ASR заменил название датасета MNIST на слово вниз в контексте цифр.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>хотя вот на месте плюс-минус услышали</code></td>
+          <td class="suggestion">в магистратуре</td>
+          <td class="conf">0.80</td>
+          <td class="expl">Контекст лекции указывает на магистратуру, слово на месте является ошибкой распознавания.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>никто не обучает с фары зайнул</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.85</td>
+          <td class="expl">Фраза бессмысленна в контексте и не соответствует лексике лектора, вероятно галлюцинация ASR.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>то есть с местом мы знаем что работает</code></td>
+          <td class="suggestion">BatchNorm</td>
+          <td class="conf">0.75</td>
+          <td class="expl">В контексте обсуждения регуляризации и BatchNorm слово место является ошибкой.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      
+      
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#002</span>
+        <span class="findings-count">7 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">84.2s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          110.6 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          9,316 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 4</span> <span class="chip" style="background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;">grammar: 3</span></div>
+      </div>
+      <div class="chunk-text-preview"></div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>узверждение следующее</code></td>
+          <td class="suggestion">устройство следующее</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Слово &#x27;узверждение&#x27; явно искажено ASR, контекст лекции описывает аппаратную или программную конструкцию.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>обузим вот эту фичу</code></td>
+          <td class="suggestion">обуздать вот эту фичу</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Обузим&#x27; не имеет смысла в данном контексте, лектор говорит о контроле над функцией (обуздать).</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>invarianting сдвигу</code></td>
+          <td class="suggestion">invariant к сдвигу</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Invarianting&#x27; — это искаженное &#x27;invariant&#x27;, предлог &#x27;к&#x27; заменен на &#x27;с&#x27; из-за фонетической близости.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>обычный драпаут не работает все ласках</code></td>
+          <td class="suggestion">обычный dropout не работает в всех случаях</td>
+          <td class="conf">0.95</td>
+          <td class="expl">&#x27;Драпаут&#x27; — сленг для dropout (допустимо), но &#x27;все ласках&#x27; явно искажено ASR, правильный падеж &#x27;всех случаях&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>формуль на сверточка пишется так</code></td>
+          <td class="suggestion">формулу свертки пишется так</td>
+          <td class="conf">0.85</td>
+          <td class="expl">&#x27;Формуль&#x27; — грамматическая ошибка (винительный падеж &#x27;формулу&#x27;), &#x27;сверточка&#x27; — допустимый сленг, но в сочетании с формуль это указывает на искажение.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">grammar</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>вы в нам по и можете к ней обратиться</code></td>
+          <td class="suggestion">вы в ней по i можете к ней обратиться</td>
+          <td class="conf">0.85</td>
+          <td class="expl">&#x27;В нам&#x27; и &#x27;по и&#x27; — явные ошибки распознавания индексов и местоимений в контексте математики.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>мало инвазивная история на людях</code></td>
+          <td class="suggestion">малоинвазивная операция на людях</td>
+          <td class="conf">0.75</td>
+          <td class="expl">&#x27;История&#x27; в контексте медицинских экспериментов маловероятна, скорее всего имелась в виду &#x27;операция&#x27;.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      
+      
+    </div></div>
+        </section>
+
+</body></html>

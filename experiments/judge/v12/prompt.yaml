@@ -1,0 +1,197 @@
+# v12: reasoning-loop фиксы на основе анализа 9 parse_error чанков из v11.
+#
+# === Что найдено в reasoning v11 (диагноз) ===
+#
+# 8 из 9 parse_error = "empty content" при reasoning_tokens=8000 (max-hit).
+# Reasoning-трейсы показывают 4 типа залипания:
+#
+#   1. SELF-META-CHECK LOOP. Модель повторяет проверку наших же инструкций:
+#      «Wait, check "Reasoning" constraint: "МАКСИМУМ 500 СЛОВ"». На 8K
+#      токенов проходит ~20 итераций одних и тех же 5 правил. Ирония: в
+#      v11 был запрет «Wait, X → Y? Maybe Y → X?...» — модель именно по
+#      этому слову «Wait» начинает проверять «не пишу ли я Wait?». Сам
+#      запрет с demonstration triggers паттерн.
+#
+#   2. WHITELIST ENUMERATION. Модель проходит ВСЕ ~50 элементов whitelist
+#      подряд: «Wait, vLLM in text? No. Wait, Lightning in text? No. ...».
+#      Использует whitelist как обязательный чек-лист вместо реактивной
+#      проверки на встреченных словах.
+#
+#   3. «WHERE TO PUT REASONING?» путаница. «Сразу заполняй JSON» модель
+#      интерпретирует как «не пиши reasoning текст», пытается уложить
+#      reasoning внутрь JSON, но schema strict не пускает. Зависает в
+#      поиске места.
+#
+#   4. ENGLISH REASONING. Все reasoning v11 на английском («Thinking
+#      Process: Analyze the Request: Role: Expert Assessor...»). Qwen3.5
+#      англоязычная base, без явного требования уходит в native язык,
+#      что раздувает токены в ~1.3×.
+#
+# === Что фиксим в v12 ===
+#
+#   (1) Запрет на повторный анализ кандидатов — БЕЗ demonstration слова
+#       «Wait». Просто: «reasoning монотонный, без возврата».
+#
+#   (2) «Сразу заполняй JSON» → явное описание двух стадий:
+#       reasoning текстом (короткий), потом JSON по schema.
+#
+#   (3) Whitelist: «применяй реактивно — только когда встретил
+#       подозрительное слово в тексте, не проходи списком».
+#
+#   (4) «Reasoning на русском» явно. Должен сократить ~30% токенов.
+#
+#   (5) Schema упрощена: убраны analysis.candidates / analysis.summary
+#       (SGR). Они в v11 провоцировали enumeration loop — модель тратила
+#       reasoning на заполнение всех candidates с whitelist флагами.
+#       Оставляем только findings list. Reasoning trace для тюнинга
+#       по-прежнему доступен в JSONL.
+
+version: v12
+name: transcription_review
+
+model_hints:
+  temperature: 0.0
+  max_tokens: 8000
+  enable_thinking: true
+  top_p: 1.0
+  top_k: 0
+  min_p: 0.0
+  frequency_penalty: 0.5
+  presence_penalty: 0.2
+  repetition_penalty: 1.25
+  seed: 42
+  response_format:
+    type: json_schema
+    json_schema:
+      name: transcription_review
+      strict: true
+      schema:
+        type: object
+        required: [findings]
+        additionalProperties: false
+        properties:
+          findings:
+            type: array
+            maxItems: 10
+            items:
+              type: object
+              required:
+                - error_type
+                - severity
+                - evidence
+                - suggestion
+                - confidence
+                - explanation
+              additionalProperties: false
+              properties:
+                error_type:
+                  type: string
+                  enum: [terminology, hallucination, grammar, gap]
+                severity:
+                  type: string
+                  enum: [low, medium, high]
+                evidence: {type: string}
+                suggestion: {type: string}
+                confidence: {type: number, minimum: 0.7, maximum: 1.0}
+                explanation: {type: string}
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по ML/DL/RecSys в ВШЭ.
+  Лектор Вячеслав. Аудитория — магистры ВШЭ и совместных программ с Авито,
+  Т-Банком и др.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ФОРМАТ ОТВЕТА (две стадии)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Стадия 1 — REASONING:
+    Пиши на русском языке (не на английском).
+    Reasoning — это твой рабочий черновик. Один проход по чанку:
+    бегло читаешь текст и выписываешь кандидатов в ошибки одной
+    короткой строкой каждый. Без возврата к уже рассмотренным
+    кандидатам, без повторного анализа собственных решений.
+    Лимит — 400 слов.
+
+  Стадия 2 — JSON по schema:
+    Не дублируй reasoning внутри JSON. JSON содержит только список
+    final findings — те кандидаты, которые прошли все три фильтра.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ТРИ ФИЛЬТРА (применяй реактивно, не проактивно)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Когда встретил подозрительное слово в тексте, проверь по очереди:
+
+    A. Whitelist — кандидат принадлежит известному списку (см. ниже)?
+       Если да → НЕ ошибка, отбросить.
+    B. Литературный приём — это разговорная пауза, оборот, жаргон?
+       Если да → НЕ ошибка, отбросить.
+    C. Confidence — насколько ты уверен что это ошибка?
+       Если < 0.7 → отбросить, не включать в findings.
+
+  ВАЖНО: фильтры применяются ТОЛЬКО на конкретные слова из текста.
+  Не проходи whitelist целиком списком (это раздувает reasoning).
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  СПРАВОЧНИКИ (для реактивной проверки)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Whitelist (нормальные имена, не ошибки):
+    • Университеты: ВШЭ, вышка, ШАД, МФТИ, ИТМО, МГУ, СПбГУ, Сколтех.
+    • Компании: Авито, Avito, Сбер, Сбербанк, Тинькофф, Т-Банк,
+      Т-Технологии, Яндекс, ВКонтакте, X5, ВТБ, Альфа, МТС, Билайн,
+      Озон, Wildberries, Mail, JetBrains, NVIDIA, Google, Meta,
+      OpenAI, Anthropic, Hugging Face.
+    • Тулы: PyTorch, torch, в торче, TensorFlow, JAX, Numpy, Pandas,
+      Scikit, Keras, ONNX, CUDA, vLLM, Lightning, wandb, MLflow, DVC, HF.
+    • PyTorch API: nn.Linear, nn.Conv2d, nn.Dropout, nn.BatchNorm,
+      Conv2d, Conv1d, BatchNorm2d, MaxPool2d, AvgPool2d, ReLU, GELU,
+      Adam, SGD, AdamW.
+    • Платформы: Zoom, зум, Telegram, телега, Slack, Discord, GitHub,
+      GitLab, Kaggle, Colab, ЕГЭ, ОГЭ.
+    • Архитектуры/датасеты: MNIST, минист, CIFAR, ImageNet, COCO, GLUE,
+      SQuAD, BERT, T5, GPT, ResNet, VGG, AlexNet, LeNet, Transformer,
+      LSTM, GRU, RNN, CNN, ViT.
+
+  Литературные приёмы (НЕ ошибки):
+    • Обороты: спойлер:, забегая вперёд, не поверите, знаете что.
+    • Паузы: ну, вот, значит, как бы, короче, типа.
+    • Жаргон: сетка, свёрточка, бэк-проп, фьюнить, гонять модель, колбаска.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  4 ТИПА ОШИБОК
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. terminology — технический термин искажён.
+     Примеры: бачком/бачно → batch norm; грейдент → градиент;
+     флэт → flatten; линер → linear; вниз/минист (контекст dataset) →
+     MNIST; чебешная картинка → чёрно-белая картинка.
+
+  2. hallucination — слова явно НЕ из речи: ASR-loop (3+ повтор), мусор.
+     НЕ маркируй whitelist (компании/тулы/датасеты).
+
+  3. grammar — оборванное предложение, потерян падеж.
+
+  4. gap — пропуск слов, обрыв смысла.
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Reasoning на русском (черновик, до 400 слов, без возврата к рассмотренным
+  кандидатам), затем JSON по schema с финальными findings.

@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-05-16T16:43:32.591543+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 34,
+  "n_findings_total": 216,
+  "models": [
+    "qwen3-asr-1.7b"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v14"
+  ],
+  "overall_corpus": {
+    "qwen3-asr-1.7b": {
+      "n_chunks": 34,
+      "n_chars_total": 129303,
+      "n_findings_total": 216,
+      "weighted_severity_total": 556.0,
+      "judge_quality_score": 65.6,
+      "weighted_error_density": 4.3,
+      "errors_per_1k_chars": 1.67,
+      "findings_per_chunk": 6.353,
+      "parse_error_rate": 0.0,
+      "elapsed_sec_total": 1716.8,
+      "elapsed_sec_per_chunk": 50.5,
+      "prompt_tokens_total": 74806,
+      "completion_tokens_total": 158527,
+      "tokens_per_sec_corpus": 92.34,
+      "tokens_per_sec_chunk_avg": 93.49,
+      "reasoning_tokens_total": 148059,
+      "output_tokens_total": 10468,
+      "prompt_tokens_median": 2225.5,
+      "reasoning_tokens_median": 4366.5,
+      "output_tokens_median": 314.0,
+      "prefill_tps_corpus": 9021.1,
+      "decode_tps_corpus": 93.49,
+      "density_terminology": 1.083,
+      "density_hallucination": 0.425,
+      "density_grammar": 0.162,
+      "density_gap": 0.0,
+      "count_terminology": 140,
+      "count_hallucination": 55,
+      "count_grammar": 21,
+      "count_gap": 0,
+      "sev_avg_terminology": 2.556,
+      "sev_avg_hallucination": 2.78,
+      "sev_avg_grammar": 1.854,
+      "sev_avg_gap": 0.0
+    }
+  },
+  "per_item": {
+    "qwen3-asr-1.7b": {
+      "lecture__cnn_qwen3_full__cnn_qwen3_fu": {
+        "title": "cnn_qwen3_full",
+        "asr_model": "qwen3-asr-1.7b",
+        "source_kind": "lecture",
+        "n_chunks": 34,
+        "n_chars": 129303,
+        "n_findings": 216,
+        "judge_quality_score": 65.6,
+        "weighted_error_density": 4.3,
+        "errors_per_1k_chars": 1.67,
+        "findings_per_chunk": 6.35,
+        "count_terminology": 140,
+        "count_hallucination": 55,
+        "count_grammar": 21,
+        "count_gap": 0
+      }
+    }
+  }
+}

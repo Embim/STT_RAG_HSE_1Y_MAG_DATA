@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-05-15T12:14:55.682679+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 18,
+  "n_findings_total": 61,
+  "models": [
+    "whisper-large-v3-turbo"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v10"
+  ],
+  "overall_corpus": {
+    "whisper-large-v3-turbo": {
+      "n_chunks": 18,
+      "n_chars_total": 136171,
+      "n_findings_total": 61,
+      "weighted_severity_total": 115.0,
+      "judge_quality_score": 93.2,
+      "weighted_error_density": 0.845,
+      "errors_per_1k_chars": 0.448,
+      "findings_per_chunk": 3.389,
+      "parse_error_rate": 0.167,
+      "elapsed_sec_total": 1193.3,
+      "elapsed_sec_per_chunk": 66.3,
+      "prompt_tokens_total": 54287,
+      "completion_tokens_total": 110841,
+      "tokens_per_sec_corpus": 92.89,
+      "tokens_per_sec_chunk_avg": 92.87,
+      "density_terminology": 0.367,
+      "density_hallucination": 0.081,
+      "density_grammar": 0.0,
+      "density_gap": 0.0,
+      "count_terminology": 50,
+      "count_hallucination": 11,
+      "count_grammar": 0,
+      "count_gap": 0,
+      "sev_avg_terminology": 2.011,
+      "sev_avg_hallucination": 2.15,
+      "sev_avg_grammar": 0.0,
+      "sev_avg_gap": 0.0
+    }
+  },
+  "per_item": {
+    "whisper-large-v3-turbo": {
+      "lecture__cnn_whisper__902a101207d9": {
+        "title": "Глубинное обучение Свёрточные нейронные сети (CNN) (31.01.26)",
+        "asr_model": "whisper-large-v3-turbo",
+        "source_kind": "lecture",
+        "n_chunks": 18,
+        "n_chars": 136171,
+        "n_findings": 61,
+        "judge_quality_score": 93.2,
+        "weighted_error_density": 0.845,
+        "errors_per_1k_chars": 0.448,
+        "findings_per_chunk": 3.39,
+        "count_terminology": 50,
+        "count_hallucination": 11,
+        "count_grammar": 0,
+        "count_gap": 0
+      }
+    }
+  }
+}

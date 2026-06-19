@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-05-16T10:27:17.170487+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 34,
+  "n_findings_total": 79,
+  "models": [
+    "vibevoice-bnb4"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v11"
+  ],
+  "overall_corpus": {
+    "vibevoice-bnb4": {
+      "n_chunks": 34,
+      "n_chars_total": 132894,
+      "n_findings_total": 79,
+      "weighted_severity_total": 165.0,
+      "judge_quality_score": 90.1,
+      "weighted_error_density": 1.242,
+      "errors_per_1k_chars": 0.594,
+      "findings_per_chunk": 2.324,
+      "parse_error_rate": 0.088,
+      "elapsed_sec_total": 1882.7,
+      "elapsed_sec_per_chunk": 55.4,
+      "prompt_tokens_total": 74179,
+      "completion_tokens_total": 177799,
+      "tokens_per_sec_corpus": 94.44,
+      "tokens_per_sec_chunk_avg": 95.34,
+      "reasoning_tokens_total": 170174,
+      "output_tokens_total": 7625,
+      "prompt_tokens_median": 2184.0,
+      "reasoning_tokens_median": 4835.5,
+      "output_tokens_median": 145.5,
+      "prefill_tps_corpus": 8963.6,
+      "decode_tps_corpus": 95.49,
+      "density_terminology": 0.444,
+      "density_hallucination": 0.12,
+      "density_grammar": 0.008,
+      "density_gap": 0.023,
+      "count_terminology": 59,
+      "count_hallucination": 16,
+      "count_grammar": 1,
+      "count_gap": 3,
+      "sev_avg_terminology": 2.046,
+      "sev_avg_hallucination": 2.574,
+      "sev_avg_grammar": 1.0,
+      "sev_avg_gap": 1.333
+    }
+  },
+  "per_item": {
+    "vibevoice-bnb4": {
+      "lecture__cnn_vibevoice_full__cnn_vibevoic": {
+        "title": "cnn_vibevoice_full",
+        "asr_model": "vibevoice-bnb4",
+        "source_kind": "lecture",
+        "n_chunks": 34,
+        "n_chars": 132894,
+        "n_findings": 79,
+        "judge_quality_score": 90.1,
+        "weighted_error_density": 1.242,
+        "errors_per_1k_chars": 0.594,
+        "findings_per_chunk": 2.32,
+        "count_terminology": 59,
+        "count_hallucination": 16,
+        "count_grammar": 1,
+        "count_gap": 3
+      }
+    }
+  }
+}

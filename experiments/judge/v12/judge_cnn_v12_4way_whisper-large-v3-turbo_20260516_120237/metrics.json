@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-05-16T12:02:37.605492+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 36,
+  "n_findings_total": 165,
+  "models": [
+    "whisper-large-v3-turbo"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v12"
+  ],
+  "overall_corpus": {
+    "whisper-large-v3-turbo": {
+      "n_chunks": 36,
+      "n_chars_total": 136153,
+      "n_findings_total": 165,
+      "weighted_severity_total": 416.0,
+      "judge_quality_score": 75.6,
+      "weighted_error_density": 3.055,
+      "errors_per_1k_chars": 1.212,
+      "findings_per_chunk": 4.583,
+      "parse_error_rate": 0.083,
+      "elapsed_sec_total": 2185.2,
+      "elapsed_sec_per_chunk": 60.7,
+      "prompt_tokens_total": 78327,
+      "completion_tokens_total": 213760,
+      "tokens_per_sec_corpus": 97.82,
+      "tokens_per_sec_chunk_avg": 98.82,
+      "reasoning_tokens_total": 209457,
+      "output_tokens_total": 4303,
+      "prompt_tokens_median": 2221.5,
+      "reasoning_tokens_median": 5561.0,
+      "output_tokens_median": 1.0,
+      "prefill_tps_corpus": 7721.6,
+      "decode_tps_corpus": 98.8,
+      "density_terminology": 0.764,
+      "density_hallucination": 0.308,
+      "density_grammar": 0.103,
+      "density_gap": 0.037,
+      "count_terminology": 104,
+      "count_hallucination": 42,
+      "count_grammar": 14,
+      "count_gap": 5,
+      "sev_avg_terminology": 2.612,
+      "sev_avg_hallucination": 2.713,
+      "sev_avg_grammar": 1.577,
+      "sev_avg_gap": 1.8
+    }
+  },
+  "per_item": {
+    "whisper-large-v3-turbo": {
+      "lecture__cnn_whisper__902a101207d9": {
+        "title": "Глубинное обучение Свёрточные нейронные сети (CNN) (31.01.26)",
+        "asr_model": "whisper-large-v3-turbo",
+        "source_kind": "lecture",
+        "n_chunks": 36,
+        "n_chars": 136153,
+        "n_findings": 165,
+        "judge_quality_score": 75.6,
+        "weighted_error_density": 3.055,
+        "errors_per_1k_chars": 1.212,
+        "findings_per_chunk": 4.58,
+        "count_terminology": 104,
+        "count_hallucination": 42,
+        "count_grammar": 14,
+        "count_gap": 5
+      }
+    }
+  }
+}

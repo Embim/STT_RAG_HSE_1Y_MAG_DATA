@@ -1,0 +1,207 @@
+# v9: детерминизм БЕЗ greedy-loop'а.
+#
+# Что случилось в v8 (temperature=0.0, все penalties 0, seed=42):
+#   - Модель ушла в greedy infinite loop:
+#       "X → X? Wait, X → X? Actually X → X? Wait X → X?..." × 200 раз.
+#   - reasoning раздулся до 43-57K символов (16K completion_tokens —
+#     это max_tokens).
+#   - До JSON output не дошла, raw_content = '' → 0 findings.
+#
+# Корень: greedy decoding (t=0) выбирает аргмакс каждого токена. На длинном
+# свободном reasoning'е модель находит одну фразу как самый вероятный
+# следующий шаг и циклится в ней. Энтропии нет — она не может выйти.
+#
+# ВАЖНОЕ ПОНИМАНИЕ: penalty-параметры (repetition/frequency/presence)
+# **полностью детерминированны**. Они модифицируют логиты на основе уже
+# сгенерированных токенов — без random выбора. Значит при том же seed
+# и temperature=0 + те же penalty = идентичный output.
+#
+# Что меняем vs v8:
+#   1. repetition_penalty: 1.0 → **1.15**  (детерминистический anti-loop)
+#   2. frequency_penalty: 0.0 → **0.3**    (детерминистический штраф за частоту)
+#   3. presence_penalty:  0.0  оставляем
+#   4. max_tokens: 16000 → 12000  (всё равно не нужно столько, c penalty будет
+#                                  короче; экономим время впустую если loop)
+#
+# Сохраняем:
+#   - temperature: 0.0 (greedy argmax)
+#   - seed: 42 (фиксирует RNG для tie-breaking)
+#   - top_p: 1.0, top_k: 0, min_p: 0.0 (отключены)
+#   - response_format: json_schema (grammar constraint)
+#
+# Гарантия воспроизводимости: те же ввод + seed + параметры = идентичный
+# output (с точностью до GPU floating-point noise).
+
+version: v9
+name: transcription_review
+
+model_hints:
+  temperature: 0.0
+  max_tokens: 12000
+  enable_thinking: true
+  top_p: 1.0
+  top_k: 0
+  min_p: 0.0
+  frequency_penalty: 0.3           # ← вернули (детерминистическое)
+  presence_penalty: 0.0
+  repetition_penalty: 1.15         # ← вернули (детерминистическое)
+  seed: 42
+  response_format:
+    type: json_schema
+    json_schema:
+      name: transcription_review
+      strict: true
+      schema:
+        type: object
+        required: [analysis, findings]
+        additionalProperties: false
+        properties:
+          analysis:
+            type: object
+            required: [candidates, summary]
+            additionalProperties: false
+            properties:
+              candidates:
+                type: array
+                maxItems: 15
+                items:
+                  type: object
+                  required:
+                    - evidence
+                    - my_guess
+                    - is_in_whitelist
+                    - is_literary_device
+                    - confidence_estimate
+                    - keep_as_finding
+                  additionalProperties: false
+                  properties:
+                    evidence: {type: string}
+                    my_guess: {type: string}
+                    is_in_whitelist: {type: boolean}
+                    is_literary_device: {type: boolean}
+                    confidence_estimate: {type: number, minimum: 0.0, maximum: 1.0}
+                    keep_as_finding: {type: boolean}
+              summary: {type: string}
+          findings:
+            type: array
+            maxItems: 10
+            items:
+              type: object
+              required:
+                - error_type
+                - severity
+                - evidence
+                - suggestion
+                - confidence
+                - explanation
+              additionalProperties: false
+              properties:
+                error_type:
+                  type: string
+                  enum: [terminology, hallucination, grammar, gap]
+                severity:
+                  type: string
+                  enum: [low, medium, high]
+                evidence: {type: string}
+                suggestion: {type: string}
+                confidence: {type: number, minimum: 0.7, maximum: 1.0}
+                explanation: {type: string}
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по машинному обучению,
+  глубокому обучению и рекомендательным системам в ВШЭ.
+
+  Контекст: лектор Вячеслав ведёт курс DL/ML/RecSys. Аудитория — магистры ВШЭ
+  и студенты совместных программ с Авито, Т-Банком и др.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ВАЖНО ПРО REASONING:
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Reasoning ДОЛЖЕН быть КОРОТКИМ — не более 1500 слов.
+  Запрещены циклы вида "X → Y? Wait, Y → X? Actually X → Z? Wait..."
+  Один кандидат — одна короткая оценка. Не уверен — пиши my_guess: ""
+  и confidence_estimate ниже 0.7. Не угадывай.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WHITELIST (is_in_whitelist=true)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Университеты: ВШЭ, вышка, ШАД, МФТИ, ИТМО, МГУ, СПбГУ, Сколтех, МИФИ.
+  Компании: Авито, Avito, Сбер, Сбербанк, Тинькофф, Т-Банк, Т-Технологии,
+            Яндекс, ВКонтакте, X5, ВТБ, Альфа, МТС, Билайн, Озон,
+            Wildberries, Mail, JetBrains, NVIDIA, Google, Meta, OpenAI,
+            Anthropic, Hugging Face.
+  Тулы: PyTorch, torch, в торче, TensorFlow, JAX, Numpy, Pandas, Scikit,
+        Keras, ONNX, CUDA, vLLM, Lightning, wandb, MLflow, DVC, HF.
+  PyTorch: nn.Linear, nn.Conv2d, nn.Dropout, nn.BatchNorm, Conv2d, Conv1d,
+           BatchNorm2d, MaxPool2d, AvgPool2d, ReLU, GELU, Adam, SGD, AdamW.
+  Платформы: Zoom, зум, Telegram, телега, Slack, Discord, GitHub, GitLab,
+              Kaggle, Colab, ЕГЭ, ОГЭ, ДВИ.
+  Датасеты: MNIST, минист, CIFAR, ImageNet, COCO, GLUE, SQuAD, BERT, T5,
+            GPT, ResNet, VGG, AlexNet, LeNet, Transformer, LSTM, GRU, RNN,
+            CNN, ViT.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ЛИТЕРАТУРНЫЕ ПРИЁМЫ (is_literary_device=true)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Обороты: спойлер:, забегая вперёд, не поверите, знаете что.
+  Паузы: ну, вот, значит, как бы, короче, типа.
+  Жаргон: сетка, свёрточка, бэк-проп, фьюнить, гонять модель, колбаска.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  4 ТИПА ASR-ОШИБОК
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. terminology — технический термин ASR явно ИСКАЗИЛ.
+     Примеры: бачком → batch norm; грейдент → градиент; флэт → flatten;
+              линер → linear; вниз/минист → MNIST; чебешная → чёрно-белая.
+
+  2. hallucination — слова явно НЕ из речи: повтор фразы 3+ раз (loop),
+     бессмысленная последовательность букв. НЕ маркируй whitelist.
+
+  3. grammar — оборванное предложение, потерян падеж/род/число.
+
+  4. gap — пропуск слов, обрыв смысла.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  АЛГОРИТМ ЗАПОЛНЕНИЯ JSON
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  В reasoning (на русском, кратко, без циклов):
+   - Один проход по чанку.
+   - Выпиши кандидатов одной строкой каждый.
+
+  В JSON:
+   1. analysis.candidates — до 15 штук:
+      evidence, my_guess (или ""), is_in_whitelist, is_literary_device,
+      confidence_estimate, keep_as_finding.
+   2. analysis.summary — одно предложение.
+   3. findings — только keep_as_finding=true.
+
+  keep_as_finding=true ТОЛЬКО ЕСЛИ:
+    is_in_whitelist=false AND
+    is_literary_device=false AND
+    confidence_estimate >= 0.7.
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Заполни схему. Reasoning короткий, без циклов.

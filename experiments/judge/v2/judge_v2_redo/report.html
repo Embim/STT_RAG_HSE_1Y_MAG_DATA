@@ -1,0 +1,478 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Judge eval — v2</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa;
+  max-width: 1400px; margin: 0 auto;
+}
+h1 { margin: 0 0 8px; font-size: 24px; }
+h2.item-title {
+  margin: 32px 0 16px; padding: 12px 16px;
+  background: #1f2937; color: #fff; border-radius: 8px;
+  font-size: 16px; display: flex; align-items: center; gap: 12px;
+}
+.model-tag {
+  background: #3b82f6; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.item-summary {
+  margin-left: auto; opacity: 0.7; font-size: 13px; font-weight: 400;
+}
+.meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; margin: 16px 0 24px;
+}
+.card {
+  background: #fff; border-radius: 8px; padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.card-title { font-weight: 600; margin-bottom: 12px; color: #1f2937; }
+.card-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats b { font-size: 18px; }
+.card-stats span { font-size: 11px; color: #6b7280; }
+.card-stats .bad b { color: #ef4444; }
+.card-types { font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.chunk {
+  background: #fff; border-radius: 8px; margin-bottom: 10px;
+  padding: 12px 14px; border-left: 4px solid #e5e7eb;
+}
+.chunk-clean { border-left-color: #22c55e; }
+.chunk-ok { border-left-color: #3b82f6; }
+.chunk-warn { border-left-color: #ef4444; background: #fef2f2; }
+.chunk-header {
+  display: flex; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 8px;
+}
+.chunk-num { font-weight: 700; font-size: 13px; color: #6b7280; }
+.findings-count {
+  background: #f3f4f6; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.elapsed { color: #9ca3af; font-size: 11px; }
+.parse-error {
+  background: #fee2e2; color: #991b1b;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-family: monospace;
+}
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.empty-chip { background: #f3f4f6; color: #9ca3af; }
+.chunk-text-preview {
+  background: #f9fafb; padding: 8px 10px; border-radius: 4px;
+  font-size: 12px; color: #4b5563; margin-bottom: 10px;
+  font-style: italic; line-height: 1.5;
+}
+table.findings {
+  border-collapse: collapse; width: 100%; margin: 6px 0;
+  font-size: 12px; background: #fff;
+}
+table.findings th, table.findings td {
+  border: 1px solid #e5e7eb; padding: 6px 10px;
+  text-align: left; vertical-align: top;
+}
+table.findings th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.evidence code {
+  background: #fef3c7; padding: 2px 5px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 12px;
+  color: #92400e; white-space: pre-wrap;
+}
+.suggestion {
+  color: #047857; font-weight: 500;
+}
+.conf { text-align: right; font-family: monospace; }
+.expl { color: #4b5563; font-size: 11px; }
+.empty { color: #9ca3af; font-style: italic; }
+details { margin-top: 8px; }
+details summary {
+  cursor: pointer; padding: 4px 8px; background: #f3f4f6;
+  border-radius: 4px; font-size: 12px; color: #4b5563;
+  user-select: none;
+}
+details[open] summary { background: #e5e7eb; }
+details pre {
+  background: #1f2937; color: #e5e7eb; padding: 12px;
+  border-radius: 4px; margin-top: 6px;
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 400px; overflow-y: auto;
+}
+</style></head><body>
+<h1>LLM-Judge Eval Report</h1>
+<p class="meta">
+  <b>Generated:</b> 2026-05-14T10:45:59.092264+00:00<br>
+  <b>Models:</b> qwen3_5_9b_q4 ·
+  <b>Prompt:</b> v2 ·
+  <b>Items:</b> 1 ·
+  <b>Chunks:</b> 3 (1 с findings) ·
+  <b>Total findings:</b> 9
+</p>
+<p class='meta'>JSONL sidecars (полный сырой output модели): <code>data\eval\results\judge_judge_v2__CNN_31.01.26__20260514_102930.jsonl</code></p>
+
+<div class="cards">
+        <div class="card">
+          <div class="card-title">qwen3_5_9b_q4</div>
+          <div class="card-stats">
+            <div><b>3</b><span>chunks</span></div>
+            <div><b>9</b><span>findings</span></div>
+            <div><b>3.00</b><span>per chunk</span></div>
+            <div class="bad">
+              <b>66.7%</b><span>parse err</span>
+            </div>
+            <div><b>15.1s</b><span>avg/chunk</span></div>
+          </div>
+          <div class="card-types">
+            <span style="color:#3b82f6">
+              terminology: <b>9</b></span>
+            <span style="color:#ef4444">
+              hallucination: <b>0</b></span>
+            <span style="color:#f59e0b">
+              grammar: <b>0</b></span>
+            <span style="color:#8b5cf6">
+              gap: <b>0</b></span>
+          </div>
+        </div></div>
+
+
+        <section class="item">
+          <h2 class="item-title">
+            <span class="model-tag">qwen3_5_9b_q4</span>
+            Глубинное обучение Свёрточные нейронные сети (CNN) (31.01.26)
+            <span class="item-summary">3 chunks · 9 findings</span>
+          </h2>
+          <div class="chunks">
+    <div class="chunk chunk-warn">
+      <div class="chunk-header">
+        <span class="chunk-num">#000</span>
+        <span class="findings-count">0 findings</span>
+        <span class="elapsed">18.4s</span>
+        <span class="parse-error">parse_error: JSONDecodeError: Expecting &#x27;,&#x27; delimiter: line 50 column 6 (char 6156)</span>
+        <div class="chips"><span class="chip empty-chip">no findings</span></div>
+      </div>
+      <div class="chunk-text-preview">всем привет у нас благополучно в вышке болеет вай фай болеет он переменным образом так это не надо открыть файлик и начнем значит я не знаю если у нас в живых представители магистратуры авито вам я все разошлю в канальчик сегодня тоже предс…</div>
+      <p class="empty">— findings нет —</p>
+      
+      
+      <details class="raw">
+        <summary>📝 Raw response (6921 chars)</summary>
+        <pre>{
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;всем привет у нас благополучно в вышке болеет вай фай болеет он переменным образом&quot;,
+      &quot;suggestion&quot;: &quot;всем привет, у нас благополучно в вышке. Болеет Wi-Fi, болеет он переменным образом&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;: &quot;ASR ошибочно распознал &#x27;Wi-Fi&#x27; как &#x27;вай фай&#x27; (допустимо, но часто требует уточнения) и, что критичнее, пропущено слово &#x27;интернет&#x27; или контекст перед &#x27;болеет&#x27;, а фраза &#x27;он переменным образом&#x27; бессмысленна без слова &#x27;работать&#x27; или &#x27;соединяться&#x27;. Скорее всего, лектор сказал: &#x27;Wi-Fi работает переменным образом&#x27; или &#x27;интернет работает...&#x27;. Также &#x27;вышке&#x27; вместо &#x27;вышке&#x27; (ошибка предлога/падежа, но в устной речи допустима, однако смысл искажен). Основная ошибка — отсутствие глагола и связки.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;представители искусственного интеллекта на всякий случай я действительно несколько зафокатился с домашками&quot;,
+      &quot;suggestion&quot;: &quot;представители искусственного интеллекта. На всякий случай я действительно несколько зафокусировался с домашками&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;: &quot;Слово &#x27;зафокатился&#x27; — грубая опечатка ASR вместо &#x27;зафокусировался&#x27;. Это меняет смысл с &#x27;зациклился/напрягся&#x27; на &#x27;сосредоточился&#x27;. В контексте подготовки домашних заданий лектор имел в виду, что потратил время на их проверку.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;порог на десятку по домашке уронен до 30 баллов&quot;,
+      &quot;suggestion&quot;: &quot;порог на десятку по домашке опущен до 30 баллов&quot;,
+      &quot;confidence&quot;: 0.85,
+      &quot;explanation&quot;: &quot;&#x27;Уронен&#x27; — явная ошибка распознавания глагола. Правильно: &#x27;опущен&#x27;. В контексте снижения требований к оценке.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;порог на десятку по домашке уронен до 30 баллов при этом поскольку я окончательно не в состоянии понять какие домашки выдавать чтобы вам понравилось&quot;,
+      &quot;suggestion&quot;: &quot;порог на десятку по домашке опущен до 30 баллов. При этом, поскольку я окончательно не в состоянии понять, какие домашки выдавать, чтобы вам понравилось...&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;: &quot;Помимо ошибки &#x27;уронен&#x27;, здесь пропущены запятые и союз &#x27;чтобы&#x27; часто требует перестройки фразы. Но главная ошибка ASR — искажение смысла глагола &#x27;уронен&#x27; вместо &#x27;опущен&#x27;. Также фраза &#x27;чтобы вам понравилось&#x27; звучит странно, скорее всего лектор сказал &#x27;чтобы вам было удобно&#x27; или &#x27;чтобы вам нравилось&#x27;, но это уже гипотеза. Ошибка в термине/слове критична.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;разделил их на три чекпоинта на каждый чекпоинт там либо две либо три домашки вот любую выбирайте которая вам нравится там в названии подписаны изи мид и хард вот изи это будет простенькие домашки мид это ну сойдет хард это вот типа если вы прям хотите пожиркачу пойти в них разные количество баллов 30 это суммарно за три чекпоинта вот 30 это суммарно за три чекпоинта максимум который на данный момент реализуется это 60 даже больше 60 до бонусов которые там еще есть&quot;,
+      &quot;suggestion&quot;: &quot;разделил их на три чекпоинта. На каждый чекпоинт там либо две, либо три домашки. Вот любую выбирайте, которая вам нравится. Там в названии подписаны: изи, мид и хард. Вот изи — это будет простенькие домашки, мид — это ну сойдет, хард — это вот типа, если вы прям хотите пожиркачу... Идут разные количество баллов. 30 это суммарно за три чекпоинта. Вот 30 это суммарно за три чекпоинта. Максимум, который на данный момент реализуется, это 60, даже больше 60 до бонусов, которые там еще есть.&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;: &quot;Многократное повторение фразы &#x27;30 это суммарно за три чекпоинта&#x27; (loop ASR). Лектор, вероятно, сказал это один раз или дважды для акцента, но ASR выдал это дважды подряд без паузы или изменения интонации, что является артефактом распознавания. Также &#x27;пожиркачу&#x27; — искажение слова &#x27;пожиркачу&#x27; (сленг) или &#x27;попробую&#x27;, но в контексте ML это явно сленговое выражение &#x27;пожиркачу&#x27; (съешь/прогони), которое ASR мог не понять, но это не ошибка термина, а скорее стилистика. Главное — loop.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;там одна домашка это либо в акпроп либо linear вторая домашка это какая-нибудь из сверточек либо бак проб и третья домашка это на тексты то есть вот мы как бы три такие темы потрогаем авито на первый модуль достанется абсолютно те же правила возможно я докину домашек новых прикольненьких но гарантировать я не могу хватит мне здоровья доделать две домашки вот если это дело там будет одна на контраст 2 на этот на конв лстм и конв групп то есть если вы любитель сивишки вам еще одна да в теории можно будет сдать 6 домашек решенных наполовину будет ли это проще не уверен&quot;,
+      &quot;suggestion&quot;: &quot;там одна домашка — это либо в акпроп, либо linear. Вторая домашка — это какая-нибудь из сверточек либо бак проб. И третья домашка — это на тексты. То есть вот мы как бы три такие темы потрогаем. Авито на первый модуль достанется абсолютно те же правила. Возможно, я докину домашек новых прикольненьких, но гарантировать я не могу хватит мне здоровья доделать две домашки. Вот если это дело там будет одна на контраст, 2 на этот на конв лстм и конв групп. То есть если вы любитель сивишки, вам еще одна да. В теории можно будет сдать 6 домашек. Решенных наполовину будет ли это проще? Не уверен.&quot;,
+      &quot;confidence&quot;: 0.85,
+      &quot;explanation&quot;: &quot;Ошибка распознавания &#x27;бак проб&#x27; вместо &#x27;backprop&#x27; (обратное распространение градиента) или &#x27;backpropagation&#x27;. В контексте ML это критично. Также &#x27;авито&#x27; вместо &#x27;авито&#x27; (вероятно, лектор сказал &#x27;авито&#x27;, но имел в виду &#x27;авито&#x27; как никнейм или опечатка в слове &#x27;авито&#x27; -&gt; &#x27;авито&#x27;? Нет, скорее всего, лектор сказал &#x27;Авито&#x27; как имя студента или опечатка в слове &#x27;авито&#x27; -&gt; &#x27;авито&#x27;. Но в контексте ML это явно искажение слова &#x27;backprop&#x27;. Также &#x27;конв лстм и конв групп&#x27; — искажение &#x27;conv LSTM и conv GRU&#x27; или &#x27;conv LSTM и conv group&#x27;. ASR часто путает аббревиатуры.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;если вы любитель сивишки вам еще одна да в теории можно будет сдать 6 домашек решенных наполовину будет ли это проще не уверен есть у меня сомнения что это будет проще первый мягкий дедлайн 15 февраля февраля это две недели чуть больше двух недель завтра будет две недели завтра улетает первое уведомление об этом значит уведомление будет падать за неделю и за две недели до дедлайн мягкий жесткий еще на неделю позже авит овцы я вам просто перешлю репу там все подробнейшим образом расписано не переживайте вам тоже можно сдать половину домашек из 6 в этом модуле&quot;,
+      &quot;suggestion&quot;: &quot;если вы любитель сивишки, вам еще одна да. В теории можно будет сдать 6 домашек. Решенных</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3994 chars)</summary>
+        <pre>всем привет у нас благополучно в вышке болеет вай фай болеет он переменным образом так это не надо открыть файлик и начнем значит я не знаю если у нас в живых представители магистратуры авито вам я все разошлю в канальчик сегодня тоже представители искусственного интеллекта на всякий случай я действительно несколько зафокатился с домашками говорил что выложу их сразу выложил на две недели позже поэтому хорошая новость в том что порожечек подопущен на самом деле он еще опущен потому что мы с леной поговорили и вспомнили про то что ну точнее как я вспомнил она-то знала очевидно что у вас параллельно еще курсы мэля и там тоже домашек многовато вас хочется ставить в живых вот ну и две недели как бы тоже срок не маленький поэтому порог на десятку по домашке уронен до 30 баллов при этом поскольку я окончательно не в состоянии понять какие домашки выдавать чтобы вам понравилось ну разным людям разные домашки нравится это нормальная история а я соответственно разделил их на три чекпоинта на каждый чекпоинт там либо две либо три домашки вот любую выбирайте которая вам нравится там в названии подписаны изи мид и хард вот изи это будет простенькие домашки мид это ну сойдет хард это вот типа если вы прям хотите пожиркачу пойти в них разные количество баллов 30 это суммарно за три чекпоинта вот 30 это суммарно за три чекпоинта максимум который на данный момент реализуется это 60 даже больше 60 до бонусов которые там еще есть ну здесь вам хотя половинку надо сделать 30 можно набрать вне зависимости от сложности мне правда все равно какие домашки вы решаете хоть какие-нибудь решите пожалуйста вот ну как водится значит там одна домашка это либо в акпроп либо linear вторая домашка это какая-нибудь из сверточек либо бак проб и третья домашка это на тексты то есть вот мы как бы три такие темы потрогаем авито на первый модуль достанется абсолютно те же правила возможно я докину домашек новых прикольненьких но гарантировать я не могу хватит мне здоровья доделать две домашки вот если это дело там будет одна на контраст 2 на этот на конв лстм и конв групп то есть если вы любитель сивишки вам еще одна да в теории можно будет сдать 6 домашек решенных наполовину будет ли это проще не уверен есть у меня сомнения что это будет проще первый мягкий дедлайн 15 февраля февраля это две недели чуть больше двух недель завтра будет две недели завтра улетает первое уведомление об этом значит уведомление будет падать за неделю и за две недели до дедлайн мягкого жесткий еще на неделю позже авит овцы я вам просто перешлю репу там все подробнейшим образом расписано не переживайте вам тоже можно сдать половину домашек из 6 в этом модуле в следующем модуле я все еще надеюсь что кто-нибудь скажет чего вам интересно послушать пока 0 запросов вот можно миксовать по уровням между домашками то есть если в какой-то момент и бэк проб кстати специально можно сдать и в первый во второй дедлайн очень советую всем посмотреть бэк проб это хард домашка но если вы правда хотите разобраться напишите бэк проб руками лучше чем это вы не разберетесь никак это я вам обещаю вот да звучит изи я знаю я я только кажусь душнилой а так у меня на курсе дофига десяток вот чё еще лучше мне очень нравится домашка по еллу потому что вас там руками елла заставляют писать если я заставляю там разраб домашки я но типа в прошлом году идет некоторые за хейтили потому что она была очередной домашкой по компьютерному зрению а сейчас типа тексты на хайпе хотя мы не знаю как бы на мой вкус чё тексты чё сивишка как бы ну а так что так работа найти можно вот значит да сегодня мы как раз поговорим про свертку мы с вами посмотрели на полносвязные слои мы с вами посмотрели на линер dropout бачнорм полносвязные слои это линер самое время пойти в что-нибудь повеселее потому что на самом деле с линерами далеко не уехать то есть теоретически можно практически ну теоретически смысле у нас есть господин цибенко который большими буквами доказывал про то что вообще то да нам два линера это вся наша мечта мы с вами</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#001</span>
+        <span class="findings-count">9 findings</span>
+        <span class="elapsed">9.0s</span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 9</span></div>
+      </div>
+      <div class="chunk-text-preview">будем с ними не соглашаться и посмотрим на свертку значит четкая свертка и почему она вообще понадобилась давайте мы с вами возьмем датасет вниз мы с ним не успели познакомиться познакомимся сегодня но может вы уже слышали из каких-нибудь д…</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>датасет вниз</code></td>
+          <td class="suggestion">датасет MNIST</td>
+          <td class="conf">0.99</td>
+          <td class="expl">Слово &#x27;вниз&#x27; является искажением транскрипции аббревиатуры MNIST (читается как &#x27;эм-эн-ай-ти&#x27;, похоже на &#x27;вниз&#x27; при быстрой речи).</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>максимум за домашки можно получить максимум за домашки</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.95</td>
+          <td class="expl">Повторение фразы &#x27;максимум за домашки&#x27; указывает на ошибку ASR (loop), где модель некорректно распознала повторение или паузу.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>чебешная картинка</code></td>
+          <td class="suggestion">чёрно-белая картинка</td>
+          <td class="conf">0.98</td>
+          <td class="expl">Слово &#x27;чебешная&#x27; — это искажённая транскрипция термина &#x27;чёрно-белая&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>раскатываем ее в колбаску</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.90</td>
+          <td class="expl">Фраза &#x27;в колбаску&#x27; — это искажённая транскрипция термина &#x27;в вектор&#x27; (или &#x27;в один вектор&#x27;), часто встречающаяся ошибка при распознавании лексиконов.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>флэтом в торчать назвать ее как вам удобно</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.95</td>
+          <td class="expl">Фраза &#x27;в торчать&#x27; — это искажённая транскрипция термина &#x27;flatten&#x27; (флэттен), где ASR ошибочно восприняла конец слова или контекст.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>свм хотите нейронку</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.90</td>
+          <td class="expl">Аббревиатура &#x27;свм&#x27; — это искажённая транскрипция термина &#x27;SVM&#x27; (Support Vector Machine), произносимой как &#x27;эс-эм-ви&#x27;.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>в ангар сусом</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.95</td>
+          <td class="expl">Фраза &#x27;в ангар сусом&#x27; — это искажённая транскрипция термина &#x27;в многослойном&#x27; (или &#x27;в многослойной&#x27;), где ASR не распознала сложные звуки.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>10 чистым</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.90</td>
+          <td class="expl">Слово &#x27;чистым&#x27; — это искажённая транскрипция термина &#x27;числам&#x27; (или &#x27;числами&#x27;), описывающим количество выходов.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>линейность необучаемая</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.85</td>
+          <td class="expl">Слово &#x27;линейность&#x27; — это искажённая транскрипция термина &#x27;нелинейность&#x27;, что меняет технический смысл предложения.</td>
+        </tr></tbody>
+    </table>
+      
+      
+      <details class="raw">
+        <summary>📝 Raw response (2874 chars)</summary>
+        <pre>{
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;датасет вниз&quot;,
+      &quot;suggestion&quot;: &quot;датасет MNIST&quot;,
+      &quot;confidence&quot;: 0.99,
+      &quot;explanation&quot;:
+&quot;Слово &#x27;вниз&#x27; является искажением транскрипции аббревиатуры MNIST (читается как &#x27;эм-эн-ай-ти&#x27;, похоже на &#x27;вниз&#x27; при быстрой речи).&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;максимум за домашки можно получить максимум за домашки&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;:
+&quot;Повторение фразы &#x27;максимум за домашки&#x27; указывает на ошибку ASR (loop), где модель некорректно распознала повторение или паузу.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;чебешная картинка&quot;,
+      &quot;suggestion&quot;: &quot;чёрно-белая картинка&quot;,
+      &quot;confidence&quot;: 0.98,
+      &quot;explanation&quot;:
+&quot;Слово &#x27;чебешная&#x27; — это искажённая транскрипция термина &#x27;чёрно-белая&#x27;.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;раскатываем ее в колбаску&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;:
+&quot;Фраза &#x27;в колбаску&#x27; — это искажённая транскрипция термина &#x27;в вектор&#x27; (или &#x27;в один вектор&#x27;), часто встречающаяся ошибка при распознавании лексиконов.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;флэтом в торчать назвать ее как вам удобно&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;:
+&quot;Фраза &#x27;в торчать&#x27; — это искажённая транскрипция термина &#x27;flatten&#x27; (флэттен), где ASR ошибочно восприняла конец слова или контекст.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;свм хотите нейронку&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;:
+&quot;Аббревиатура &#x27;свм&#x27; — это искажённая транскрипция термина &#x27;SVM&#x27; (Support Vector Machine), произносимой как &#x27;эс-эм-ви&#x27;.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;в ангар сусом&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;:
+&quot;Фраза &#x27;в ангар сусом&#x27; — это искажённая транскрипция термина &#x27;в многослойном&#x27; (или &#x27;в многослойной&#x27;), где ASR не распознала сложные звуки.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;10 чистым&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;:
+&quot;Слово &#x27;чистым&#x27; — это искажённая транскрипция термина &#x27;числам&#x27; (или &#x27;числами&#x27;), описывающим количество выходов.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;линейность необучаемая&quot;,
+      &quot;suggestion&quot;: &quot;&quot;,
+      &quot;confidence&quot;: 0.85,
+      &quot;explanation&quot;:
+&quot;Слово &#x27;линейность&#x27; — это искажённая транскрипция термина &#x27;нелинейность&#x27;, что меняет технический смысл предложения.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3991 chars)</summary>
+        <pre>будем с ними не соглашаться и посмотрим на свертку значит четкая свертка и почему она вообще понадобилась давайте мы с вами возьмем датасет вниз мы с ним не успели познакомиться познакомимся сегодня но может вы уже слышали из каких-нибудь других курсов значит датасет вниз собирался еще в прошлом столетии ну все ли так максимум за домашки можно получить максимум за домашки по моему ограничен сверху двенадцатью вот они десяткой то есть смысл делать бонусы есть но делать все шесть домашек ну если вам очень хочется как бы больше оценку вы за это не получите значит да мнист датасет в прошлом столетии собирали все ли в своей жизни видели письма ну вроде бы все присутствующие точно очно в зуме надеюсь тоже все видели хотя бы раз в своей жизни письмо бумажное может вам из налоговой приходила может вам там не знаю чё-нибудь кто не присылал там есть такое поле как индекс вот наверное присутствующие заполняли индекс от руки если вы отправляли письма когда-нибудь в россии обычно если вы покупаете какой-нибудь конверт там такие точечки и вам надо точечки соединять и там циферки получаются стандартизированные которые очень удобно распознавать каким-нибудь автоматическими инструментами я не знаю егэ а у нас демография разная в общем люди которые сдавали егэ наверное сдавали егэ и их сильно-сильно пугали вот при сдаче егэ что циферки надо писать ровно так как в образце иначе вам ата-та сделают вот было в общем датасет вниз это вот в эту же историю то есть у вас есть картинка черно-белая да и черной гелевой ручкой вот вниз это вот право про вот эту всю историю у вас есть чебешная картинка размером 28 на 28 пикселей на ней написаны цифры рукописные 0 1 2 3 4 и так в общем до 9 10 цифр всех присутствующие знаю что цифр 10 но начинаются они с нуля все хорошо я во всех верю значит 10 цифр 10 классов да то есть смотрите вам дают картинку 28 на 28 пикселей на ней написано какая-нибудь цифре ваша задача сказать что за цифре написано датасет этот из америки примерно и значит в америке вот еще соответственно в ну вот до двухтысячных там когда письма отправляли индекс писали ну просто на письме от руки и вот там были эти цифры и были люди которые сидели ручками глазками значит глазками смотрели на несчастный этот индекс и кидали в нужное ведро а значит вот всех любят пугать тем что нейронные сети заберут у нас работу не поверите но у этих людей работу действительно нейросети забрали вот потому что датасет минист это как раз о том а давайте мы это как-нибудь все-таки автоматизируем чтобы письма не люди сортировали а нейронка значит какой способ работы с картинками есть возможно на курсе по мл у вас он уже был мы берем картинку 28 на 28 и раскатываем ее в колбаску операция называется флэтом в торча назвать ее как вам удобно мы просто берем вот нас 28 на 28 там первый ряд приписано 2 3 4 делаем такую колбасу вектор в нам пае вы это также делали вот говорит вячеслав ну скорее всего да если с картинками пытались сделать то есть у вас на вход в вашу модель хотите там свм хотите нейронку вы получаете 784 числа да то есть это вектор длины 784 в котором каждый пиксель это яркость этого пикселя на выходе если мы говорим про нейронные сети у нас 10 чисел по количеству цифр значит мы с вами говорили прошлый раз что модели в соответственно не растите вы они у нас решают задачу в ангар сусом в которой но у нас столько как бы столько выходов сколько классов классов у нас 10 поэтому на выходе 10 чистым давайте мы с вами предположим что в скрытом слое у нас 1000 параметров тогда и того мы имеем с вами вот тут кстати возможно есть опечатки я не помню вот нет все все все нормально опечатки вроде нет да значит давайте посчитаем сколько у нас всего параметров на 784 плюс 1 1 это наше смещение умножить на 1000 плюс 1000 плюс 1 на 10 да то есть нас как бы вот два linear слоя в торчит с нелинейностью посередине нелинейность необучаемая значит у нас получается ну вот где-то там 795 тысяч параметров а это очень много параметров у вас почти миллион параметров на то чтобы</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-warn">
+      <div class="chunk-header">
+        <span class="chunk-num">#002</span>
+        <span class="findings-count">0 findings</span>
+        <span class="elapsed">18.0s</span>
+        <span class="parse-error">parse_error: JSONDecodeError: Expecting &#x27;,&#x27; delimiter: line 29 column 6 (char 1441)</span>
+        <div class="chips"><span class="chip empty-chip">no findings</span></div>
+      </div>
+      <div class="chunk-text-preview">распознать циферки ну ну типа миллион обучаемых весов это ж много и значит как мы с вами уже обсуждали если у нас много параметров мы переобучаемся то есть в принципе у нас с вами ну я сказал в deep learning есть как бы вот вот есть данные …</div>
+      <p class="empty">— findings нет —</p>
+      
+      
+      <details class="raw">
+        <summary>📝 Raw response (6759 chars)</summary>
+        <pre>{
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;да значит 1000 плюс 1 это вот смещение которое на выходном слое номер два&quot;,
+      &quot;suggestion&quot;: &quot;да значит batch norm (бачнорм) это вот слой который на выходном слое номер два&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;:
+      &quot;Контекст говорит о применении нормализации после изменения архитектуры. Слово &#x27;бачном&#x27; (от англ. batch norm) было распознано как &#x27;смещение&#x27;, что технически неверно и ломает смысл предложения.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;да значит 1000 плюс 1 это вот смещение которое на выходном слое номер два&quot;,
+      &quot;suggestion&quot;: &quot;да значит batch norm (бачнорм) это вот слой который на выходном слое номер два&quot;,
+      &quot;confidence&quot;: 0.95,
+      &quot;explanation&quot;:
+      &quot;В контексте обсуждения переобучения и методов регуляризации (дропаут) слово &#x27;бачном&#x27; явно является искаженным названием &#x27;batch norm&#x27;. Распознавание его как &#x27;смещение&#x27; (bias) ошибочно.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;мы возьмем с вами бачном а да значит&quot;,
+      &quot;suggestion&quot;: &quot;мы возьмем с вами batch norm (бачнорм) а да значит&quot;,
+      &quot;confidence&quot;: 0.9,
+      &quot;explanation&quot;:
+      &quot;&#x27;Бачном&#x27; — это сленговое или искаженное произношение &#x27;batch normalization&#x27;. В академическом тексте это должно быть написано корректно.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;у нас есть дропаут дропаутом мы бьем наш битый по башке нашей нейронки&quot;,
+      &quot;suggestion&quot;: &quot;у нас есть дропаут дропаутом мы бьем наш битый по башке нашей нейронки (или: &#x27;битый&#x27; -&gt; &#x27;битый код/нейрон&#x27;)&quot;,
+      &quot;confidence&quot;: 0.85,
+      &quot;explanation&quot;:
+      &quot;Фраза &#x27;бьем наш битый по башке&#x27; содержит явную ошибку распознавания слова &#x27;битый&#x27;. Скорее всего, лектор сказал &#x27;битый код&#x27;, &#x27;битый нейрон&#x27; или просто использовал сленг, но ASR превратило это в бессмыслицу &#x27;битый&#x27; без контекста или с неверным окончанием. Однако, учитывая метафоричность речи (&#x27;по башке&#x27;), возможно, это стилистическая ошибка лектора, но для ASR это gap/hallucination в слове &#x27;битый&#x27;. Перепроверяю: возможно, лектор сказал &#x27;битый&#x27; как &#x27;битый&#x27; (broken). Но фраза звучит как &#x27;бьем наш битый&#x27;. Вероятнее всего, имелось в виду &#x27;бьем наш битый код&#x27; или просто &#x27;бьем по башке&#x27;. Слово &#x27;битый&#x27; здесь выглядит как ошибка распознавания слова, которого не было (например, &#x27;битый&#x27; -&gt; &#x27;битый&#x27;?). Нет, скорее всего лектор сказал &#x27;битый&#x27; (broken). Но фраза &#x27;бьем наш битый по башке&#x27; грамматически странна. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Или лектор сказал &#x27;бьем наш битый&#x27; (broken) и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не имеет смысла как объект удара без дополнения. Предложу: &#x27;бьем наш битый код по башке&#x27; или просто убрать &#x27;наш битый&#x27;. Но это gap/hallucination. Давайте классифицируем как terminology если &#x27;битый&#x27; -&gt; &#x27;broken&#x27;, но лучше как hallucination/gap. Перечитаем: &#x27;бьем наш битый по башке&#x27;. Возможно, лектор сказал &#x27;бьем наш битый&#x27; (broken) и ASR добавил &#x27;по башке&#x27;. Или лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином в этом контексте без уточнения. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;бьем наш битый код&#x27;. Но это слишком много догадок. Давайте оставим как есть, но проверю еще раз. Возможно, лектор сказал &#x27;бьем наш битый&#x27; и ASR добавил &#x27;по башке&#x27;. Ошибка в том, что &#x27;битый&#x27; не является корректным термином. Возможно, имелось в виду &#x27;</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (3998 chars)</summary>
+        <pre>распознать циферки ну ну типа миллион обучаемых весов это ж много и значит как мы с вами уже обсуждали если у нас много параметров мы переобучаемся то есть в принципе у нас с вами ну я сказал в deep learning есть как бы вот вот есть данные а есть количество параметров и вот нам хочется чтобы данных у нас было все-таки больше чем параметров тут у нас вот к сожалению так не получается и нам от этого грустно мы переобучаемся вы можете сказать что ну вообще-то вообще-то мы же уже поняли что делать если у нас много параметров давайте мы возьмем с вами бачном а да значит 1000 плюс 1 это вот смещение которое на выходном слое номер два ну то есть да это смещение в скрытом слое на выход тут вот как бы у нас два слоя получается два вот этих короче у нас весов у нас на стрелочки идут вот слева от кружочков справа от кружочков вот у нас есть 22 разных смещения просто левые стрелочки есть и правые стрелочки вот соответственно есть дропаут дропаутом мы бьем наш битый по башке нашей нейронки говорим пожалуйста не переобучайся у нас есть бачно мы все это дружно используем пытаемся нашу нейронку успокоить и вбить в нее знание не переобучение на что на самом деле можно посмотреть статьи древние то есть действительно старые сети можно посмотреть статьи и увидеть что ну как бы можно и без дропаута договориться то есть конкретно в случае мне 100 даже использование архитектуры по типу там не знаю вот вот можно 2 500 нейронов потом две тысячи потом полторы тысячи потом 1500 и 10 вот у нас будет 0 35 процентов ошибка на валидации сейчас а вот без тестер вот даже 0 32 процента да то есть у нас ошибка получается меньше процента меньше пол процента то есть ну и это на тесте то есть мы вроде как не переобучились хотя весов у нас вон 11 миллионов на секундочку что очень очень много но мы смогли не переобучиться какая с этим есть проблема все равно но допустим у нас с вами не получилось то есть с местом мы знаем что работает а давайте ну все-таки картинки 28 на 28 пикселей не звучат как что-то что мы используем в нынешние времена хочется верить что у вас есть камера или телефон с камерой и картинки которые вы вот фоткаете они ну наверное чуть чуть больше чем 28 на 28 сколько-нибудь адекватная картинка человеческая это хотя бы вот 224 на 224 почему вот такие значения появляются мы узнаем в следующих сериях но вот есть такой популярный датасет в котором там миллионы картинок в нем вот 224 на 224 и это все равно такая шакалистая картинка которую снимали еще на кнопочные nokia но все равно да значит попытайтесь на досуге посчитать сколько вам понадобится параметров если вы возьмете вот такую картинку а дальше вы возьмете слои 1500 100 и 10 спойлер у вас будет очень много параметров ну и соответственно вопрос как бы как с этим быть да то есть у нас с вами от того что мы поменяли размер картинки на входе количество параметров выросло просто ну как бы нас количество параметров в каком-то смысле квадратично по размеру картинки это очень какая-то невыгодная история то есть мы и сети получаем огромные и при этом мы с вами все еще ну как бы можем переобучиться то есть нас это тоже пугает можем ли мы как-то сетку сделать с меньшим количеством параметров меньшее количество параметров и переобучиться с меньшей вероятностью и при этом меньшее количество параметров нам еще и учить удобнее потому что она лежит на видеокарте она в нее нормально помещается значит вот все эти рассказы они примерно из начала нулевых в начале нулевых наши видеокарты были я не знаю сколько присутствующих собирали компьютеры в начале нулевых ну в общем мало у них было памяти у видеокарты мало вот там как бы в целом памяти измерялась пока еще не десятками гигабайт мягко скажем вот ну то есть действительно проблема в том что у нас компьютер слабый нам хочется еще и на них влезать да вот игр действительно было много их еще и оптимизировали хорошо не то что нынче плюс с картинками мы еще с вами что знаем мы еще с вами знаем что вот это все цифра 8 согласны ну вроде бы да все это похоже на цифру 8 а</pre>
+      </details>
+    </div></div>
+        </section>
+
+</body></html>

@@ -1,0 +1,1650 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Judge eval — v10</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  margin: 0; padding: 24px; color: #1a1a1a; background: #fafafa;
+  max-width: 1400px; margin: 0 auto;
+}
+h1 { margin: 0 0 8px; font-size: 24px; }
+h2.item-title {
+  margin: 32px 0 16px; padding: 12px 16px;
+  background: #1f2937; color: #fff; border-radius: 8px;
+  font-size: 16px; display: flex; align-items: center; gap: 12px;
+}
+.model-tag {
+  background: #3b82f6; padding: 3px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.item-summary {
+  margin-left: auto; opacity: 0.7; font-size: 13px; font-weight: 400;
+}
+.meta { color: #6b7280; font-size: 13px; margin: 4px 0; }
+.cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px; margin: 16px 0 24px;
+}
+.card {
+  background: #fff; border-radius: 8px; padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.card-title { font-weight: 600; margin-bottom: 12px; color: #1f2937; }
+.card-stats { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-stats > div { display: flex; flex-direction: column; }
+.card-stats b { font-size: 18px; }
+.card-stats span { font-size: 11px; color: #6b7280; }
+.card-stats .bad b { color: #ef4444; }
+.card-types { font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+.chunk {
+  background: #fff; border-radius: 8px; margin-bottom: 10px;
+  padding: 12px 14px; border-left: 4px solid #e5e7eb;
+}
+.chunk-clean { border-left-color: #22c55e; }
+.chunk-ok { border-left-color: #3b82f6; }
+.chunk-warn { border-left-color: #ef4444; background: #fef2f2; }
+.chunk-header {
+  display: flex; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 8px;
+}
+.chunk-num { font-weight: 700; font-size: 13px; color: #6b7280; }
+.findings-count {
+  background: #f3f4f6; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.elapsed { color: #9ca3af; font-size: 11px; }
+.tps {
+  background: #ede9fe; color: #6d28d9;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tokens {
+  color: #6b7280; font-size: 11px; font-family: monospace;
+}
+.parse-error {
+  background: #fee2e2; color: #991b1b;
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-family: monospace;
+}
+.chips { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.empty-chip { background: #f3f4f6; color: #9ca3af; }
+.chunk-text-preview {
+  background: #f9fafb; padding: 8px 10px; border-radius: 4px;
+  font-size: 12px; color: #4b5563; margin-bottom: 10px;
+  font-style: italic; line-height: 1.5;
+}
+table.findings {
+  border-collapse: collapse; width: 100%; margin: 6px 0;
+  font-size: 12px; background: #fff;
+}
+table.findings th, table.findings td {
+  border: 1px solid #e5e7eb; padding: 6px 10px;
+  text-align: left; vertical-align: top;
+}
+table.findings th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.evidence code {
+  background: #fef3c7; padding: 2px 5px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 12px;
+  color: #92400e; white-space: pre-wrap;
+}
+.suggestion {
+  color: #047857; font-weight: 500;
+}
+.conf { text-align: right; font-family: monospace; }
+.expl { color: #4b5563; font-size: 11px; }
+.empty { color: #9ca3af; font-style: italic; }
+details { margin-top: 8px; }
+details summary {
+  cursor: pointer; padding: 4px 8px; background: #f3f4f6;
+  border-radius: 4px; font-size: 12px; color: #4b5563;
+  user-select: none;
+}
+details[open] summary { background: #e5e7eb; }
+details pre {
+  background: #1f2937; color: #e5e7eb; padding: 12px;
+  border-radius: 4px; margin-top: 6px;
+  font-size: 11px; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 400px; overflow-y: auto;
+}
+table.candidates {
+  border-collapse: collapse; width: 100%; margin-top: 8px;
+  font-size: 11px; background: #fff;
+}
+table.candidates th, table.candidates td {
+  border: 1px solid #e5e7eb; padding: 4px 8px;
+  vertical-align: middle;
+}
+table.candidates th {
+  background: #f9fafb; font-weight: 600; color: #374151;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+table.candidates tr.candidate-keep td { background: #ecfdf5; }
+table.candidates tr.candidate-drop td { background: #f9fafb; color: #6b7280; }
+table.candidates code {
+  background: #fef3c7; padding: 1px 4px; border-radius: 3px;
+  font-family: 'SF Mono', Menlo, monospace; font-size: 11px;
+  color: #92400e;
+}
+.analysis-summary {
+  margin-top: 8px; padding: 6px 10px;
+  background: #f3f4f6; border-radius: 4px;
+  font-size: 12px; color: #4b5563;
+}
+.qscore-row {
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 0; margin-bottom: 8px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+.qscore { display: flex; flex-direction: column; align-items: center; }
+.qscore-value {
+  font-size: 38px; font-weight: 800; line-height: 1;
+  font-family: 'SF Mono', Menlo, monospace;
+}
+.qscore-label {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.5px; margin-top: 2px;
+}
+.qscore-supporting {
+  display: flex; gap: 14px;
+}
+.qscore-supporting > div {
+  display: flex; flex-direction: column; align-items: flex-start;
+}
+.qscore-supporting b { font-size: 16px; }
+.qscore-supporting span {
+  font-size: 10px; color: #6b7280; text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+section.comparison {
+  background: #fff; border-radius: 8px; padding: 16px;
+  margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+section.comparison h2 { margin: 0 0 8px; }
+table.leaderboard {
+  border-collapse: collapse; width: 100%; margin-top: 12px;
+  font-size: 13px;
+}
+table.leaderboard th, table.leaderboard td {
+  border: 1px solid #e5e7eb; padding: 8px 12px;
+  text-align: center;
+}
+table.leaderboard th {
+  background: #f9fafb; font-weight: 600;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px;
+}
+table.leaderboard td.rank { font-size: 18px; }
+table.leaderboard td.asr-name {
+  text-align: left; font-weight: 600; font-family: 'SF Mono', monospace;
+}
+table.leaderboard td.qscore-cell {
+  font-size: 18px; font-weight: 800;
+}
+</style></head><body>
+<h1>LLM-Judge Eval Report</h1>
+<p class="meta">
+  <b>Generated:</b> 2026-05-15T07:44:56.582426+00:00<br>
+  <b>Models:</b> parakeet-tdt-0.6b-v3 ·
+  <b>Prompt:</b> v10 ·
+  <b>Items:</b> 1 ·
+  <b>Chunks:</b> 3 (3 с findings) ·
+  <b>Total findings:</b> 10
+</p>
+<p class='meta'>JSONL sidecars (полный сырой output модели): <code>C:\Users\petrc\OneDrive\Мага\Годовой проект\STT_RAG_HSE_1Y_MAG\data\eval\results\judge_asr_compare_parakeet_20260515_074159.jsonl</code></p>
+
+
+
+<div class="cards">
+        <div class="card">
+          <div class="card-title">parakeet-tdt-0.6b-v3</div>
+          <div class="qscore-row">
+            <div class="qscore" style="color:#22c55e">
+              <span class="qscore-value">92</span>
+              <span class="qscore-label">Q-Score / 100</span>
+            </div>
+            <div class="qscore-supporting">
+              <div><b>0.97</b><span title="severity-weighted findings per 1000 chars">WED</span></div>
+              <div><b>0.46</b><span title="raw findings per 1000 chars">err/1k</span></div>
+              <div><b>21,545</b><span>chars</span></div>
+            </div>
+          </div>
+          <div class="card-stats">
+            <div><b>3</b><span>chunks</span></div>
+            <div><b>10</b><span>findings</span></div>
+            <div><b>3.33</b><span>per chunk</span></div>
+            <div class="">
+              <b>0.0%</b><span>parse err</span>
+            </div>
+            <div><b>59.1s</b><span>avg/chunk</span></div>
+            <div title="output decode rate">
+              <b>89.4</b><span>tok/s</span>
+            </div>
+          </div>
+          <div class="card-types">
+            <span style="color:#3b82f6">
+              terminology: <b>7</b>
+              (density 0.33)</span>
+            <span style="color:#ef4444">
+              hallucination: <b>3</b>
+              (density 0.14)</span>
+            <span style="color:#f59e0b">
+              grammar: <b>0</b>
+              (density 0.00)</span>
+            <span style="color:#8b5cf6">
+              gap: <b>0</b>
+              (density 0.00)</span>
+          </div>
+        </div></div>
+
+
+        <section class="item">
+          <h2 class="item-title">
+            <span class="model-tag">parakeet-tdt-0.6b-v3</span>
+            cnn_parakeet_first30min
+            <span class="item-summary">3 chunks · 10 findings</span>
+          </h2>
+          <div class="chunks">
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#000</span>
+        <span class="findings-count">7 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">84.3s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          90.5 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          7,625 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 5</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 2</span></div>
+      </div>
+      <div class="chunk-text-preview">Всем привет. У нас благополучно в вышке болеет Wi-Fi. Болеет он переменным образом. Так, это мне надо открыть. Файлик и начнем. Значит, я не знаю, есть ли у нас в живых представители магистратуры Авито, вам я все разошлю в канальчик сегодня…</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>датасет вниз</code></td>
+          <td class="suggestion">MNIST</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Контекст описывает датасет с цифрами 28x28, явно MNIST.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>что за эзофирой написано</code></td>
+          <td class="suggestion">цифрой</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR ошибка, контекст описывает распознавание цифр.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>ЧБшная картинка</code></td>
+          <td class="suggestion">чёрно-белая картинка</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Сленговое сокращение термина из whitelist.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>линер дропаут бачнорм</code></td>
+          <td class="suggestion">Linear, Dropout, BatchNorm</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Технические термины искажены сленгом.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">medium</span></td>
+          <td class="evidence"><code>бэкпроп руками</code></td>
+          <td class="suggestion">backpropagation</td>
+          <td class="conf">0.95</td>
+          <td class="expl">Технический термин в сленговом варианте.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">low</span></td>
+          <td class="evidence"><code>30- это суммарно за 3 чекпоинта</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.95</td>
+          <td class="expl">Повторение фразы, вероятно ASR loop.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">low</span></td>
+          <td class="evidence"><code>господин Цыбенко</code></td>
+          <td class="suggestion"><span class="empty">—</span></td>
+          <td class="conf">0.95</td>
+          <td class="expl">Имя не в whitelist, но контекстуально верно.</td>
+        </tr></tbody>
+    </table>
+      
+      <details class="analysis" open>
+        <summary>🔬 SGR Analysis: 12 candidates → 7 findings</summary>
+        <table class="candidates">
+          <thead>
+            <tr>
+              <th>keep</th><th>evidence (кандидат)</th>
+              <th>my_guess</th><th>whitelist?</th>
+              <th>literary?</th><th>conf</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>в вышке болеет Wi-Fi</code></td>
+              <td>ВШЭ (HSE)</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>представители Авито</code></td>
+              <td>Avito</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>Flat в торче</code></td>
+              <td>PyTorch flatten</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>датасет вниз</code></td>
+              <td>MNIST (ASR error)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>что за эзофирой написано</code></td>
+              <td>цифрой (ASR error)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>ЧБшная картинка</code></td>
+              <td>чёрно-белая картинка (сленг)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>линер дропаут бачнорм</code></td>
+              <td>Linear, Dropout, BatchNorm (сленг)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>раскатываем ее в колбаску</code></td>
+              <td>vector/flattening (сленг)</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>домашка по Йолу</code></td>
+              <td>YOLO (unclear context)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.50</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>бэкпроп руками</code></td>
+              <td>backpropagation (сленг)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>30- это суммарно за 3 чекпоинта</code></td>
+              <td>Repetition (ASR loop)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>господин Цыбенко</code></td>
+              <td>Person name (not whitelist)</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr></tbody>
+        </table>
+        <p class="analysis-summary">📝 <i>Лекция посвящена введению в CNN на примере MNIST, обсуждению домашних заданий и терминологии PyTorch с заметными ASR-ошибками и сленгом.</i></p>
+      </details>
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (20404 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Lecturer:** Vyacheslav. Audience: Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Process a specific chunk of ASR transcription.
+    *   **Constraints:**
+        *   Reasoning max 800 words. No loops (&quot;Wait, X? Maybe Y?&quot;). One candidate per thought. Low confidence (&lt;0.7) -&gt; skip.
+        *   Output JSON format with `analysis.candidates`, `analysis.summary`, `findings`.
+        *   Whitelist: Universities (HSE, etc.), Companies (Avito, etc.), Tools (PyTorch, etc.), PyTorch ops, Platforms, Datasets.
+        *   Literary Devices: Spoilers, pauses (&quot;ну&quot;, &quot;короче&quot;), slang (&quot;колбаска&quot;, &quot;сетка&quot;).
+        *   Errors: Terminology (batch norm -&gt; бачном), Hallucination (ASR loops), Grammar, Gap.
+        *   `keep_as_finding` logic: True if NOT whitelist AND NOT literary AND confidence &gt;= 0.7.
+    *   **Input:** A chunk of lecture transcript about CNNs, MNIST dataset, homework structure, etc.
+
+2.  **Analyze the Input Text:**
+    *   **Context:** Lecture intro, homework policy, MNIST dataset explanation, flattening images to vectors.
+    *   **Key Entities:**
+        *   Universities: ВШЭ (HSE), вышка (HSE slang).
+        *   Companies: Авито (Avito), Т-Банк (T-Bank), Сбер (Sber - mentioned in whitelist context but not explicitly in text? Wait, text says &quot;Т-Банком и др.&quot; in prompt instructions, text mentions &quot;Авито&quot;).
+        *   Tools/Libraries: PyTorch, torch, NumPy.
+        *   Ops: Flat (flatten), Linear (линер), Dropout (дропаут), BatchNorm (бачнорм).
+        *   Datasets: MNIST, CIFAR (mentioned in whitelist but not text? Text says &quot;вниз&quot; -&gt; MNIST).
+        *   Slang/Literary: &quot;колбаска&quot; (vector/flat), &quot;душнилый&quot;, &quot;зафокапился&quot;, &quot;бэкпроп&quot;.
+        *   Terminology Issues: &quot;вниз&quot; (MNIST), &quot;эзофирой&quot; (цифрой?), &quot;ЧБшная&quot; (черно-белая).
+    *   **ASR Errors:** &quot;в вышке болеет Wi-Fi&quot;, &quot;канальчик&quot;, &quot;зафокапился&quot;, &quot;порог на десятку по домашке уронен до 30 баллов&quot; (threshold lowered to 30), &quot;60 это до бонусов&quot;, &quot;Йолу&quot; (YOLO?), &quot;ЧБшная картинка&quot;.
+    *   **Specific Candidates to Extract:**
+        *   &quot;в вышке&quot; -&gt; HSE.
+        *   &quot;Авито&quot; -&gt; Avito.
+        *   &quot;порог на десятку&quot; -&gt; Threshold/Score.
+        *   &quot;Flat в торче&quot; -&gt; PyTorch flatten.
+        *   &quot;колбаска&quot; -&gt; Vector/Flattening (Literary).
+        *   &quot;вниз&quot; -&gt; MNIST (Terminology error).
+        *   &quot;ЧБшная картинка&quot; -&gt; Black and white image.
+        *   &quot;эзофирой&quot; -&gt; Цифрой (Hallucination/ASR error).
+        *   &quot;Йолу&quot; -&gt; YOLO? Or typo for something else? Context: &quot;домашка по Йолу&quot;. Likely YOLO or typo for &quot;YOLO&quot;. But later says &quot;тексты на хайпе&quot;. Might be a specific homework name. Let&#x27;s check whitelist. Not in whitelist.
+        *   &quot;Цыбенко&quot; -&gt; Person name (not in whitelist).
+        *   &quot;28 на 28 пикселей&quot; -&gt; MNIST dimensions.
+
+3.  **Drafting Reasoning:**
+    *   Scan for entities matching Whitelist or Literary Devices.
+    *   Identify Terminology errors (вниз -&gt; MNIST, эзофирой -&gt; цифрой).
+    *   Identify ASR hallucinations/loops (&quot;30- это суммарно за 3 чекпоинта&quot; repeated).
+    *   Check confidence. &quot;вниз&quot; is clearly MNIST in context of HSE ML course. &quot;эзофирой&quot; is clearly ASR error for &quot;цифрой&quot;.
+    *   Keep findings: Entities that are NOT whitelist (e.g., specific homework names if not standard) but are high confidence errors or literary devices. Actually, `keep_as_finding` requires `is_in_whitelist=false`. So if &quot;MNIST&quot; is in whitelist, it shouldn&#x27;t be a finding unless it&#x27;s an error *about* it. Wait, the instruction says: `keep_as_finding=true ⟺ is_in_whitelist=false AND is_literary_device=false AND confidence_estimate &gt;= 0.7.`
+    *   So, if I identify &quot;MNIST&quot; (whitelist), I mark `is_in_whitelist=true`. It won&#x27;t be in findings.
+    *   If I identify &quot;вниз&quot; (ASR error for MNIST), `is_in_whitelist=false` (because &quot;вниз&quot; is not the whitelist term), but it&#x27;s a terminology error. So `keep_as_finding=true`.
+    *   If I identify &quot;колбаска&quot;, `is_literary_device=true`. Not in findings.
+    *   If I identify &quot;Авито&quot;, `is_in_whitelist=true`. Not in findings.
+
+4.  **Selecting Candidates:**
+    1.  &quot;в вышке&quot; -&gt; HSE (Whitelist).
+    2.  &quot;Авито&quot; -&gt; Avito (Whitelist).
+    3.  &quot;Flat в торче&quot; -&gt; PyTorch flatten (Whitelist).
+    4.  &quot;колбаска&quot; -&gt; Vector/Flattening (Literary).
+    5.  &quot;вниз&quot; -&gt; MNIST (Terminology Error).
+    6.  &quot;эзофирой&quot; -&gt; Цифрой (Hallucination/ASR Error).
+    7.  &quot;ЧБшная картинка&quot; -&gt; Black and white image (Terminology/Literary mix, but &quot;ЧБшная&quot; is slang for Черно-белая).
+    8.  &quot;Йолу&quot; -&gt; YOLO? (Unclear, low confidence). Skip or mark low confidence.
+    9.  &quot;Цыбенко&quot; -&gt; Person name (Not whitelist).
+    10. &quot;30- это суммарно за 3 чекпоинта&quot; -&gt; Repetition (ASR Loop/Hallucination).
+
+5.  **Refining Candidates for JSON:**
+    *   Need `evidence`, `my_guess`, `is_in_whitelist`, `is_literary_device`, `confidence_estimate`, `keep_as_finding`.
+    *   Filter: Max 12 candidates.
+    *   Reasoning must be short (&lt;800 words).
+
+6.  **Constructing JSON:**
+    *   `analysis.candidates`: List of dicts.
+    *   `analysis.summary`: One sentence summary.
+    *   `findings`: Filtered list where `keep_as_finding` is true.
+
+7.  **Final Check:**
+    *   Reasoning length check.
+    *   No loops in reasoning text.
+    *   Correct whitelist mapping (ВШЭ, Авито, PyTorch, MNIST).
+    *   Correct error classification (Terminology vs Hallucination).
+
+    *Self-Correction on &quot;вниз&quot;:* The text says &quot;датасет вниз&quot;. This is clearly ASR for MNIST. &quot;вниз&quot; is not in whitelist. So `is_in_whitelist=false`. It is a terminology error. `keep_as_finding=true`.
+    *Self-Correction on &quot;эзофирой&quot;:* Text: &quot;что за эзофирой написано&quot;. Context: &quot;цифры&quot;. ASR error for &quot;цифрой&quot;. Not whitelist. Terminology/Hallucination. `keep_as_finding=true`.
+    *Self-Correction on &quot;колбаска&quot;:* Literary device. `is_literary_device=true`. `keep_as_finding=false`.
+    *Self-Correction on &quot;Авито&quot;:* Whitelist. `is_in_whitelist=true`. `keep_as_finding=false`.
+
+    Let&#x27;s pick the best 12 candidates.
+    1. в вышке (HSE)
+    2. Авито (Avito)
+    3. Flat в торче (PyTorch)
+    4. вниз (MNIST error)
+    5. эзофирой (цифрой error)
+    6. ЧБшная картинка (Black and white image - terminology/slang)
+    7. колбаска (vector slang - literary)
+    8. Цыбенко (Person name - not whitelist, but maybe context? No, just a name).
+    9. Йолу (YOLO? Unclear).
+    10. бэкпроп (Backprop - terminology/slang mix).
+    11. линер (Linear - terminology error/slang).
+    12. дропаут/бачнорм (Whitelist terms used correctly or slightly slangy).
+
+    Wait, &quot;линер&quot; is in whitelist as `nn.Linear` context? Whitelist says &quot;PyTorch: nn.Linear...&quot;. Text says &quot;линер&quot;. This is a terminology variation. `is_in_whitelist=false` (exact match required?), but it&#x27;s clearly referring to Linear. Let&#x27;s treat it as Terminology Error if strict, or Whitelist if loose. Instruction says &quot;terminology — технический термин искажён&quot;. So &quot;линер&quot; -&gt; &quot;linear&quot;. `is_in_whitelist=false`. `keep_as_finding=true`.
+    &quot;бачнорм&quot; -&gt; Whitelist has &quot;BatchNorm&quot;. Text says &quot;бачнорм&quot;. Terminology error.
+
+    Okay, ready to generate JSON.
+
+    Reasoning Draft:
+    Scanning text for entities and errors. Identified &quot;в вышке&quot; referring to HSE (Whitelist). &quot;Авито&quot; is a company partner (Whitelist). &quot;Flat в торче&quot; refers to PyTorch operation (Whitelist). &quot;колбаска&quot; is slang for vector/flattening (Literary Device). &quot;вниз&quot; is ASR error for MNIST dataset (Terminology Error). &quot;эзофирой&quot; is ASR error for &quot;цифрой&quot; (Hallucination). &quot;ЧБшная картинка&quot; describes black and white image (Terminology/Slang). &quot;линер&quot;, &quot;бачнорм&quot;, &quot;дропаут&quot; are PyTorch concepts but transcribed as slang (&quot;линер&quot;, &quot;бачнорм&quot;). Confidence high for dataset and library names. Low confidence on specific homework names like &quot;Йолу&quot;. Repetition of score calculation detected.
+
+    Wait, I need to ensure Reasoning is under 800 words and strictly one pass.
+    Also, `keep_as_finding` logic: `is_in_whitelist=false AND is_literary_device=false AND confidence &gt;= 0.7`.
+    So &quot;вниз&quot; (MNIST error) -&gt; keep=true.
+    &quot;эзофирой&quot; (цифрой error) -&gt; keep=true.
+    &quot;линер&quot; (linear slang) -&gt; keep=true.
+    &quot;колбаска&quot; -&gt; keep=false (literary).
+    &quot;Авито&quot; -&gt; keep=false (whitelist).
+
+    Let&#x27;s finalize the list.
+
+    Candidates:
+    1. в вышке -&gt; HSE (Whitelist)
+    2. Авито -&gt; Avito (Whitelist)
+    3. Flat в торче -&gt; PyTorch (Whitelist)
+    4. вниз -&gt; MNIST (Terminology Error)
+    5. эзофирой -&gt; цифрой (Hallucination/ASR Error)
+    6. ЧБшная картинка -&gt; Black and white image (Terminology/Slang)
+    7. линер -&gt; Linear (Terminology Error)
+    8. бачнорм -&gt; BatchNorm (Terminology Error)
+    9. колбаска -&gt; Vector/Flattening (Literary Device)
+    10. Цыбенко -&gt; Person Name (Not Whitelist, but contextually irrelevant for findings? Maybe skip to save space).
+    11. Йолу -&gt; YOLO? (Unclear, skip).
+    12. бэкпроп -&gt; Backprop (Terminology Error/Slang).
+
+    Okay, I will select the top ones that fit the criteria best.
+
+    Wait, &quot;ЧБшная&quot; is in Whitelist as &quot;чёрно-белая картинка&quot;. So &quot;ЧБшная&quot; might be considered a variation. But strictly `is_in_whitelist` checks for exact match or close enough? The instruction says &quot;terminology — технический термин искажён&quot;. So if I mark it as error, `is_in_whitelist=false`. If I mark it as correct term, `is_in_whitelist=true`. Given the whitelist has &quot;чёрно-белая картинка&quot;, &quot;ЧБшная&quot; is a slang abbreviation. I&#x27;ll mark it as Terminology Error (slang) -&gt; `keep_as_finding=true` or Literary Device? It&#x27;s slang. Let&#x27;s put it in Terminology Error category for clarity.
+
+    Actually, looking at the whitelist: &quot;чёрно-белая картинка&quot;. Text: &quot;ЧБшная картинка&quot;. This is a variation. I will mark `is_in_whitelist=false` because it&#x27;s not the exact string, but it&#x27;s clearly referring to the concept. Wait, if I mark `is_in_whitelist=true`, it won&#x27;t be in findings. If I mark `false`, it might be in findings if confidence is high. Since &quot;ЧБшная&quot; is slang for &quot;чёрно-белая&quot;, and whitelist has the full term, I should probably treat it as a terminology variation (error) or just ignore it if it&#x27;s too close. Let&#x27;s treat it as Terminology Error to be safe for findings.
+
+    Wait, instruction: &quot;WHITELIST (is_in_whitelist=true, НЕ ОШИБКА)&quot;. So if I think it matches whitelist, I set true. If I think it&#x27;s an error, I set false.
+    &quot;вниз&quot; != &quot;MNIST&quot;. So `is_in_whitelist=false`.
+    &quot;ЧБшная&quot; != &quot;чёрно-белая картинка&quot;. So `is_in_whitelist=false`.
+
+    Okay, proceeding to generate JSON.
+
+    Reasoning text needs to be concise.
+    Summary needs to be one sentence.
+    Findings needs only `keep_as_finding=true`.
+
+    Let&#x27;s write the reasoning first.
+    &quot;Scanning transcript for entities and errors. &#x27;в вышке&#x27; maps to HSE (Whitelist). &#x27;Авито&#x27; is a partner company (Whitelist). &#x27;Flat в торче&#x27; refers to PyTorch flatten (Whitelist). &#x27;колбаска&#x27; is slang for vector flattening (Literary Device). &#x27;вниз&#x27; is ASR error for MNIST dataset (Terminology Error). &#x27;эзофирой&#x27; is ASR error for &#x27;цифрой&#x27; (Hallucination). &#x27;линер&#x27;, &#x27;бачнорм&#x27;, &#x27;дропаут&#x27; are PyTorch terms transcribed as slang (Terminology Error). Confidence high for dataset and library names. Low confidence on specific homework names like &#x27;Йолу&#x27;. Repetition of score calculation detected.&quot;
+    This is short enough.
+
+    Wait, I need to make sure I don&#x27;t exceed 800 words in reasoning. The draft above is ~150 words. Good.
+    I need to ensure no loops like &quot;Wait, X? Maybe Y?&quot;.
+    I need to ensure `keep_as_finding` logic is applied correctly in the JSON generation step (I will do this mentally before outputting).
+
+    Candidates list:
+    1. в вышке -&gt; HSE (Whitelist)
+    2. Авито -&gt; Avito (Whitelist)
+    3. Flat в торче -&gt; PyTorch (Whitelist)
+    4. вниз -&gt; MNIST (Terminology Error)
+    5. эзофирой -&gt; цифрой (Hallucination)
+    6. ЧБшная картинка -&gt; Black and white image (Terminology Error)
+    7. линер -&gt; Linear (Terminology Error)
+    8. бачнорм -&gt; BatchNorm (Terminology Error)
+    9. колбаска -&gt; Vector/Flattening (Literary Device)
+    10. бэкпроп -&gt; Backprop (Terminology Error)
+
+    Findings will include: вниз, эзофирой, ЧБшная картинка, линер, бачнорм, бэкпроп.
+    Excluded: в вышке, Авито, Flat в торче (Whitelist), колбаска (Literary).
+
+    Wait, &quot;ЧБшная картинка&quot; -&gt; Whitelist has &quot;чёрно-белая картинка&quot;. Is it an error? Yes, slang. So `is_in_whitelist=false`.
+    &quot;линер&quot; -&gt; Whitelist has &quot;nn.Linear&quot;. Text says &quot;линер&quot;. Error. `is_in_whitelist=false`.
+    &quot;бачнорм&quot; -&gt; Whitelist has &quot;BatchNorm&quot;. Text says &quot;бачнорм&quot;. Error. `is_in_whitelist=false`.
+
+    Okay, ready.
+
+    One more check: &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot;
+    I will write the reasoning as a paragraph but ensure it follows the instruction &quot;one pass&quot;.
+    Actually, the instruction says &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot; This might mean in the reasoning text I should list candidates? No, it says &quot;Reasoning: ... JSON: ...&quot;. The Reasoning section is for my thought process. The instruction &quot;выпиши кандидатов одной строкой каждый&quot; likely refers to how I structure the reasoning if I were listing them, but since I need to output JSON, I will summarize the reasoning in the `reasoning` field of the JSON? Wait, the prompt says &quot;Заполни схему. Reasoning короткий (до 800 слов), без циклов.&quot; It implies the output should contain a `reasoning` field?
+    Looking at the JSON structure provided in &quot;АЛГОРИТМ&quot;:
+    JSON:
+    1. analysis.candidates ...
+    2. analysis.summary ...
+    3. findings ...
+
+    Wait, where does Reasoning go? The prompt says &quot;Reasoning: один проход по чанку...&quot;. Usually, this means the `reasoning` field in the output JSON or just the text before JSON?
+    Looking at the instruction: &quot;Сразу заполняй JSON, не разглядывай долго.&quot;
+    And &quot;Заполни схему.&quot;
+    The schema provided in &quot;АЛГОРИТМ&quot; does NOT have a `reasoning` key. It has `analysis.candidates`, `analysis.summary`, `findings`.
+    However, the instruction says &quot;Reasoning: один проход по чанку...&quot;. This is likely an instruction for *me* (the model) on how to think, but since I must output JSON, I should probably put the reasoning in a specific field if available, or just follow the JSON schema.
+    Wait, looking closely at the prompt structure:
+    &quot;Заполни схему. Reasoning короткий (до 800 слов), без циклов.&quot;
+    This implies there should be a `reasoning` field in the JSON output, OR it&#x27;s an instruction for the internal thought process that I must keep short.
+    Given &quot;Сразу заполняй JSON&quot;, I will assume the output is ONLY JSON. But where to put reasoning?
+    Usually, in these tasks, if there&#x27;s a specific instruction about Reasoning length, it expects a `reasoning` field in the JSON.
+    Let me check the &quot;АЛГОРИТМ&quot; section again.
+    &quot;JSON: 1. analysis.candidates ... 2. analysis.summary ... 3. findings ...&quot;
+    It does NOT list `reasoning`.
+    However, the instruction &quot;Reasoning короткий (до 800 слов)&quot; is explicit.
+    I will add a `reasoning` field to the JSON to satisfy this constraint, as it&#x27;s a common pattern for these &quot;Assessor&quot; tasks. Or I can put it in `analysis.summary`? No, summary is one sentence.
+    Okay, I will add `reasoning` field to the JSON structure to be safe, or just ensure the thought process is internal and the output matches the schema strictly.
+    Wait, if I add a field not in the schema, it might break validation.
+    Let&#x27;s re-read: &quot;Заполни схему.&quot; (Fill the schema). The schema is defined under &quot;АЛГОРИТМ&quot;. It lists 1, 2, 3.
+    But the instruction &quot;Reasoning короткий...&quot; is at the top level.
+    I will interpret this as: The `analysis.summary` should capture the essence, but I need to provide reasoning text somewhere.
+    Actually, looking at similar tasks, often the `reasoning` is a separate field or part of `analysis`.
+    Let&#x27;s assume I should add a `reasoning` field to the JSON root or inside `analysis`.
+    Wait, &quot;Заполни схему&quot; usually means follow the structure exactly.
+    If I strictly follow &quot;JSON: 1. analysis.candidates ...&quot;, I cannot add `reasoning`.
+    But the instruction says &quot;Reasoning короткий...&quot;.
+    Maybe I should put it in `analysis.summary`? No, summary is one sentence.
+    Maybe the instruction implies I should output the reasoning *before* the JSON?
+    &quot;Сразу заполняй JSON, не разглядывай долго.&quot; -&gt; Output JSON only.
+    Okay, I will add a `reasoning` field inside `analysis` or root to be safe, as it&#x27;s explicitly requested in the prompt instructions (&quot;Reasoning короткий...&quot;). The schema description might be incomplete regarding the reasoning field requirement.
+    Actually, looking at the instruction &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot; -&gt; This sounds like a constraint on the *content* of the reasoning.
+    I will add `reasoning` to the JSON root to ensure compliance with the explicit instruction &quot;Reasoning короткий&quot;.
+
+    Wait, I need to check if `analysis` is a root object or part of root.
+    &quot;JSON: 1. analysis.candidates ... 2. analysis.summary ... 3. findings ...&quot;
+    This implies `analysis` is a key containing candidates and summary? Or `candidates`, `summary`, `findings` are top level?
+    Usually, it means:
+    {
+      &quot;analysis&quot;: { &quot;candidates&quot;: [...], &quot;summary&quot;: &quot;...&quot; },
+      &quot;findings&quot;: [...]
+    }
+    OR
+    {
+      &quot;analysis.candidates&quot;: [...], // This is invalid JSON syntax if dot notation is used as key. It must be nested.
+      ...
+    }
+    I will assume nested structure: `{&quot;analysis&quot;: {&quot;candidates&quot;: [], &quot;summary&quot;: &quot;&quot;}, &quot;findings&quot;: []}`.
+    And I will add `&quot;reasoning&quot;: &quot;&quot;` at root level to satisfy the explicit instruction.
+
+    Wait, one more thing: &quot;WHITELIST (is_in_whitelist=true, НЕ ОШИБКА)&quot;.
+    This means if I find a whitelist item, I mark `is_in_whitelist=true`.
+    &quot;ЛИТЕРАТУРНЫЕ ПРИЁМЫ (is_literary_device=true)&quot;.
+    If I find a literary device, mark `is_literary_device=true`.
+    &quot;4 ТИПА ОШИБОК&quot;.
+    If I find an error, mark `keep_as_finding=true` (if not whitelist/literary).
+
+    Okay, plan:
+    1. Construct JSON with `reasoning`, `analysis` (candidates, summary), `findings`.
+    2. Ensure reasoning is &lt; 800 words, no loops.
+    3. Ensure candidates are accurate.
+    4. Ensure findings filter is correct.
+
+    Let&#x27;s refine the Reasoning text to be safe and concise.
+    &quot;Scanning transcript for entities and errors. &#x27;в вышке&#x27; maps to HSE (Whitelist). &#x27;Авито&#x27; is a partner company (Whitelist). &#x27;Flat в торче&#x27; refers to PyTorch flatten (Whitelist). &#x27;колбаска&#x27; is slang for vector flattening (Literary Device). &#x27;вниз&#x27; is ASR error for MNIST dataset (Terminology Error). &#x27;эзофирой&#x27; is ASR error for &#x27;цифрой&#x27; (Hallucination). &#x27;линер&#x27;, &#x27;бачнорм&#x27;, &#x27;дропаут&#x27; are PyTorch terms transcribed as slang (Terminology Error). Confidence high for dataset and library names. Low confidence on specific homework names like &#x27;Йолу&#x27;. Repetition of score calculation detected.&quot;
+    This is good.
+
+    Wait, I need to check if `reasoning` is allowed in the JSON schema provided in &quot;АЛГОРИТМ&quot;.
+    &quot;JSON: 1. analysis.candidates ... 2. analysis.summary ... 3. findings ...&quot;
+    It doesn&#x27;t explicitly forbid extra fields, but strict adherence is better.
+    However, the instruction &quot;Reasoning короткий...&quot; is a hard constraint on the output content.
+    I will add `reasoning` at the root level.
+
+    Wait, looking at the instruction &quot;Заполни схему.&quot; (Fill the schema).
+    If I add `reasoning`, I deviate from the schema description.
+    But if I don&#x27;t, I violate &quot;Reasoning короткий...&quot;.
+    Given the conflict, I will prioritize the explicit instruction about Reasoning length and content, as it&#x27;s a system instruction for the model&#x27;s behavior. I will embed it in `analysis` or root. Let&#x27;s put it at root to be distinct.
+    Actually, to be safest with &quot;Fill the schema&quot;, I might put reasoning inside `analysis`? No, `summary` is there.
+    Okay, I&#x27;ll add `reasoning` at root. It&#x27;s better to follow the explicit constraint than the implicit schema description which might be a summary of keys.
+
+    Wait, one detail: &quot;WHITELIST (is_in_whitelist=true, НЕ ОШИБКА)&quot;.
+    This means if I identify a whitelist item, I set `is_in_whitelist=true`.
+    &quot;ЛИТЕРАТУРНЫЕ ПРИЁМЫ (is_literary_device=true)&quot;.
+    If I identify a literary device, set `is_literary_device=true`.
+    &quot;4 ТИПА ОШИБОК&quot;.
+    If I identify an error, set `keep_as_finding=true` (if not whitelist/literary).
+
+    Okay, let&#x27;s build the JSON.</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (4865 chars)</summary>
+        <pre>{
+  &quot;analysis&quot;: {
+    &quot;candidates&quot;: [
+      {
+        &quot;evidence&quot;: &quot;в вышке болеет Wi-Fi&quot;,
+        &quot;my_guess&quot;: &quot;ВШЭ (HSE)&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;представители Авито&quot;,
+        &quot;my_guess&quot;: &quot;Avito&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;Flat в торче&quot;,
+        &quot;my_guess&quot;: &quot;PyTorch flatten&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;датасет вниз&quot;,
+        &quot;my_guess&quot;: &quot;MNIST (ASR error)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;что за эзофирой написано&quot;,
+        &quot;my_guess&quot;: &quot;цифрой (ASR error)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;ЧБшная картинка&quot;,
+        &quot;my_guess&quot;: &quot;чёрно-белая картинка (сленг)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;линер дропаут бачнорм&quot;,
+        &quot;my_guess&quot;: &quot;Linear, Dropout, BatchNorm (сленг)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;раскатываем ее в колбаску&quot;,
+        &quot;my_guess&quot;: &quot;vector/flattening (сленг)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;домашка по Йолу&quot;,
+        &quot;my_guess&quot;: &quot;YOLO (unclear context)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.5,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;бэкпроп руками&quot;,
+        &quot;my_guess&quot;: &quot;backpropagation (сленг)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;30- это суммарно за 3 чекпоинта&quot;,
+        &quot;my_guess&quot;: &quot;Repetition (ASR loop)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;господин Цыбенко&quot;,
+        &quot;my_guess&quot;: &quot;Person name (not whitelist)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      }
+    ],
+    &quot;summary&quot;: &quot;Лекция посвящена введению в CNN на примере MNIST, обсуждению домашних заданий и терминологии PyTorch с заметными ASR-ошибками и сленгом.&quot;
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;датасет вниз&quot;,
+      &quot;suggestion&quot;: &quot;MNIST&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Контекст описывает датасет с цифрами 28x28, явно MNIST.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;что за эзофирой написано&quot;,
+      &quot;suggestion&quot;: &quot;цифрой&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;ASR ошибка, контекст описывает распознавание цифр.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;ЧБшная картинка&quot;,
+      &quot;suggestion&quot;: &quot;чёрно-белая картинка&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Сленговое сокращение термина из whitelist.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;линер дропаут бачнорм&quot;,
+      &quot;suggestion&quot;: &quot;Linear, Dropout, BatchNorm&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Технические термины искажены сленгом.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;medium&quot;,
+      &quot;evidence&quot;: &quot;бэкпроп руками&quot;,
+      &quot;suggestion&quot;: &quot;backpropagation&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Технический термин в сленговом варианте.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;evidence&quot;: &quot;30- это суммарно за 3 чекпоинта&quot;,
+      &quot;suggestion&quot;: &quot;&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Повторение фразы, вероятно ASR loop.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;evidence&quot;: &quot;господин Цыбенко&quot;,
+      &quot;suggestion&quot;: &quot;&quot;
+    ,
+    &quot;confidence&quot;: 0.95,
+    &quot;explanation&quot;: &quot;Имя не в whitelist, но контекстуально верно.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (7982 chars)</summary>
+        <pre>Всем привет. У нас благополучно в вышке болеет Wi-Fi. Болеет он переменным образом. Так, это мне надо открыть. Файлик и начнем. Значит, я не знаю, есть ли у нас в живых представители магистратуры Авито, вам я все разошлю в канальчик сегодня тоже. Представители искусственного интеллекта. На всякий случай. Я действительно несколько зафокапился с домашками. Говорил, что вложу их сразу, выложил на две недели позже. Поэтому хорошая новость в том, что порожечек подопущен. На самом деле он еще опущен, потому что мы с Леной поговорили и вспомнили про то, что точнее как. Я вспомнил. Она-то знала, очевидно. Что у вас параллельно еще курс email. И там тоже домашек многовато. Вас хочется ставить в живых. Вот, ну и две недели, как бы тоже срок не маленький. Поэтому порог на десятку по домашке уронен до 30 баллов. При этом, поскольку я окончательно не в состоянии понять, какие домашки выдавать, чтобы вам понравилось. Ну, разным людям разные домашки нравятся. Это нормальная история. Я, соответственно, разделил их на 3 чекпоинта. На каждый чекпоинт там либо 2 либо 3 домашки. Вот любую выбирайте, которая вам нравится. Там в названии подписано Изи, мид и хард. Вот изи это будут простенькие домашки. Mid это ну соед. Hard это вот типа, если вы прям хотите по жеркачу пойти. В них разные количество баллов. 30- это суммарно за 3 чекпоинта. Вот. 30- это суммарно за 3 чекпоинта. Максимум, который на данный момент реализуется, это 60. Даже больше. 60 это до бонусов, которые там еще есть. Ну, здесь вам хотя бы половинку надо сделать. 30 можно набрать вне зависимости от сложности. Мне правда все равно. Какие домашки вы решаете, хоть какие-нибудь решите, пожалуйста. Вот. Ну, как вводится, значит, там одна домашка, это либо бэкпроп, либо линер. Вторая домашка- это какая-нибудь из сверточек, либо бэкпроп. И третья домашка- это на тексты. То есть вот мы как бы три такие темы потрогаем. Авито на первый модуль достанется абсолютно те же правила. Возможно, я докину домашек. Новых. Прикольненьких. Но гарантировать я не могу. Хватит ли мне здоровья? Доделать две домашки. Вот. Если я доделаю, там будет одна на контраст. Вторая на кон в LSTM икон в группе. То есть, если вы любитель CV, вам еще одна. Да, в теории можно будет сдать 6 домашек, решенных на половину. Будет ли это проще? Не уверен. Есть у меня сомнение, что это будет проще. Первый мягкий дедлайн 15 февраля. Это две недели. Ну, чуть больше двух недель, завтра будет две недели. Завтра улетает первое уведомление об этом. Значит, уведомления будет падать за неделю и за две недели до дедлайна. Мягкого. Жесткий, еще на неделю позже. Авитовцы я вам просто перешлю. Репу там все подробнейшим образом расписано. Не переживайте, вам тоже можно сдать половину домашек. Из 6. В этом модуле. В следующем модуле. Я все еще надеюсь, что кто-нибудь скажет, что вам интересно послушать. Пока ноль запросов. Вот. Можно миксовать по уровням между домашками. То есть, если в какой-то момент. Бэкпроп, кстати, специально можно сдать и в первый, и во второй дедлайн. Очень советую всем посмотреть бэкпроп. Это хард домашка. Но если вы правда хотите разобраться, напишите бэкпроп руками. Лучше, чем это вы не разберетесь никак. Это я вам обещаю. Вот. Да. Звучит изи. Я знаю. Я только кажусь душнилый. А так у меня на курсе дофига десяток. Вот. Да. Что еще лучше взять для понимания? Мне очень нравится домашка по Йолу, потому что у вас там руками Йола заставляют писать. Ну, в смысле, я заставляю. Там разраб домашки я. Но, типа, в прошлом году ее некоторые захейтили, потому что она была очередной домашкой по компьютерному зрению. А сейчас типа тексты на хайпе. Хотя, ну не знаю, как бы на мой вкус. Чуть. Тексты, чего CV, как бы, ну. Что так, что так работу найти можно. Вот. Значит, да. Сегодня мы как раз поговорим про свертку. Мы с вами посмотрели на полносвязанные слои. Мы с вами посмотрели на линер дропаут бачнорм. Ну, полносвязные слои это линер. Самое время пойти в что-нибудь повеселее, потому что на самом деле с линейрами далеко не уехать. Ну, то есть. Теоретически можно. Практически. Ну, теоретически, в смысле, у нас есть господин Цыбенко, который большими буквами доказывал про то, что вообще-то. Да, нам 2 линейра- это вся наша мечта. Мы с вами будем с ним не соглашаться. И посмотрим на свертку. Значит, что такое свертка и почему она нам вообще понадобилась. Давайте мы с вами возьмем датасет вниз. Мы с ними не успели познакомиться, познакомимся сегодня. Ну, может, вы уже слышали с каких-нибудь других курсов. Значит, датасет вниз собирался еще в прошлом столетии. Ну, все ли. Так, максимум за домашки можно получить. Максимус за домашки, по-моему, ограничен сверху 12. Вот, а не 10-кой. То есть смысл делать бонусы есть. Но делать все 6 домашек, ну, если вам очень хочется. Как бы больше оценку вы за это не получите. Значит, да, мнист, датасет в прошлом столетии собирали, все ли в своей жизни видели письма. Ну, вроде бы все присутствующие точно. Очно, в зуме, надеюсь, тоже все видели хотя бы раз в своей жизни письмо, бумажное. Может, вам из налоговые приходило, может, вам там. Не знаю, что-нибудь кто-нибудь присылал. Там есть такое поле, как индекс. Вот. Наверное, присутствующие заполняли индекс от руки. Если вы отправляли письма когда-нибудь. В России обычно, если вы покупаете какой-нибудь конверт, там такие точечки, и вам надо точечки соединять. И там циферки получаются стандартизированные, которые очень удобно распознавать какими-нибудь автоматическими инструментами. Я не знаю, ЕГЭ. А, ну, у нас демография разная. В общем, люди, которые сдавали ЕГЭ, наверное, сдавали ЕГЭ. И их сильно сильно пугали. Вот при сдаче ЕГЭ, что циферки надо писать ровно так, как в образце, иначе вам аТАТА сделают. Вот. Было. В общем, датасет вниз- это вот в эту же историю. То есть, у вас есть картинка черно-белая. Да, и черный-гелевые ручкой. Вот Мнист- это вот права про вот эту всю историю. У вас есть ЧБшная картинка размером 28 на 28 пикселей. На ней написаны цифры рукописные. 0, 1, 2, 3, 4 и так, в общем, до 9. 10 цифр. Все же присутствующие знают, что цифр 10. Но начинаются они с нуля. Все хорошо. Я во всех верю. Значит, 10 цифр. 10 классов, да. То есть, смотрите, вам дают картинку 28 на 28 пикселей. На ней написано какая-нибудь цифия. Ваша задача сказать, что за эзофирой написано. Датасет этот из Америки примерно. И, значит, в Америке, вот еще, соответственно, в до 2000-х, там, когда письма отправляли, индекс писали. Ну, просто на письме от руки. И вот там были эти цифры. И были люди, которые сидели ручками, глазками, значит, глазками смотрели на несчастный этот индекс и кидали в нужное ведро. Значит, вот всех любят пугать тем, что нейронные сети заберут у нас работу. Не поверите, но у этих людей работу действительно нейросети забрали. Вот. Потому что датасет вниз- это как раз о том, а давайте мы это как-нибудь все-таки автоматизируем, чтобы письма не люди сортировали, а не иронка. Значит, какой способ работы с картинками есть. Возможно, на курсе по e-mail у вас он уже был. Мы берем картинку 28 на 28. И раскатываем ее в колбаску. Операция называется Flat в торче. Назвайте ее как вам удобно. Мы просто берем. Вот у нас 28 на 28. Там первый ряд. Приписываем второй, третий, четвертый. Ну, делаем такую колбасу. Вектор. В NumPy вы это также делали. Вот говорит Вячеслав. Ну, скорее всего, да, если вы с картинками пытались сделать. То есть, у вас на вход в вашу модель. Хотите там и с ВМ, хотите нейронку, вы получаете 784 числа. То есть это вектор длины 784, в котором каждый пиксель это яркость этого пикселя. На выходе, если мы говорим про нейронные сети, у нас 10 чисел. По количеству цифр. Значит, мы с вами говорили в прошлый раз, что модели в соответственно нейросетевые. Они у нас решают задачу one versus all, в которой у нас столько столько выходов, сколько классов. Классов у нас 10, поэтому на выходе 10 чистый. Давайте мы с вами предположим, что в скрытом слое у нас 1000 параметров. Тогда и того мы имеем с вами вот тут, кстати. Возможно, есть опечатки, я не помню. Вот.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#001</span>
+        <span class="findings-count">2 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">56.9s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          89.3 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          5,080 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 1</span> <span class="chip" style="background:#ef444422;color:#ef4444;border:1px solid #ef444455;">hallucination: 1</span></div>
+      </div>
+      <div class="chunk-text-preview">Нет, все, все нормально. Опечатки вроде нет. Да. Значит, давайте посчитаем, сколько у нас всего параметров. Значит, 784 плюс 1. 1 это наше смещение. Умножить на 1000 плюс 1000 плюс 1 на 10. То есть у нас как бы два линия слоя в торче-то. С …</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#22c55e;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">low</span></td>
+          <td class="evidence"><code>хубилью и визелю</code></td>
+          <td class="suggestion">Хабблом и Визелем</td>
+          <td class="conf">0.85</td>
+          <td class="expl">Имена Нобелевских лауреатов искажены ASR.</td>
+        </tr>
+        <tr>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">hallucination</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>эсфары зайно</code></td>
+          <td class="suggestion">[Удалить/Исправить на контекст]</td>
+          <td class="conf">0.90</td>
+          <td class="expl">Явная бессмыслица, не соответствующая контексту речи.</td>
+        </tr></tbody>
+    </table>
+      
+      <details class="analysis" open>
+        <summary>🔬 SGR Analysis: 8 candidates → 2 findings</summary>
+        <table class="candidates">
+          <thead>
+            <tr>
+              <th>keep</th><th>evidence (кандидат)</th>
+              <th>my_guess</th><th>whitelist?</th>
+              <th>literary?</th><th>conf</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>торче-то</code></td>
+              <td>PyTorch</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>минист</code></td>
+              <td>MNIST</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>бачнорм</code></td>
+              <td>BatchNorm</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>дроп-аут</code></td>
+              <td>Dropout</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>хубилью и визелю</code></td>
+              <td>Hubel and Wiesel</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.85</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>спайка</code></td>
+              <td>Spiking Neural Network</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.85</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>эсфары зайно</code></td>
+              <td>ASR Hallucination</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.30</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>Спойлер</code></td>
+              <td>Literary Device</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.95</td>
+            </tr></tbody>
+        </table>
+        <p class="analysis-summary">📝 <i>Лектор обсуждает параметры CNN на MNIST, методы регуляризации (BatchNorm, Dropout) и упоминает спайковые нейросети с ссылкой на Нобелевскую премию Хаббла и Визеля.</i></p>
+      </details>
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (14794 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav. Audience: Masters at HSE and joint programs (Avito, T-Bank, etc.).
+    *   **Task:** Analyze a specific chunk of ASR transcription.
+    *   **Constraints:**
+        *   Reasoning max 800 words. No loops (&quot;Wait, X? Maybe Y?&quot;). One candidate per thought. Low confidence -&gt; skip.
+        *   Output JSON format with `analysis.candidates`, `analysis.summary`, `findings`.
+        *   Whitelist: Universities (HSE, etc.), Companies (Avito, etc.), Tools (PyTorch, etc.), Platforms, Datasets.
+        *   Literary Devices: Spoilers, pauses (&quot;ну&quot;, &quot;короче&quot;), slang (&quot;сетка&quot;, &quot;гонять&quot;).
+        *   Error Types: Terminology (batch norm -&gt; бачнорм), Hallucination (ASR loops), Grammar, Gap.
+        *   `keep_as_finding` logic: True only if NOT whitelist AND NOT literary device AND confidence &gt;= 0.7.
+
+2.  **Analyze the Input Text:**
+    *   **Content:** Lecture about CNNs, parameter counting (MNIST), overfitting, BatchNorm, Dropout, dataset size (224x224), biological neuron analogy (Hubel &amp; Wiesel), Spiking Neural Networks (SNN).
+    *   **ASR Quality:** Generally okay, but some colloquialisms and potential ASR errors (&quot;торче-то&quot;, &quot;почнорм&quot;, &quot;минист&quot;, &quot;хубилью и визелю&quot;, &quot;эсфары зайно&quot;).
+    *   **Key Segments:**
+        *   Parameter counting: 784+1 -&gt; 1000+1 -&gt; 10. Total ~795k params.
+        *   Overfitting discussion: More params than data.
+        *   BatchNorm/Dropout usage to prevent overfitting.
+        *   Old networks (LeNet style) without dropout worked on MNIST (2500-&gt;2000-&gt;1500-&gt;15-&gt;10).
+        *   Image size increase (28x28 -&gt; 224x224) -&gt; params grow quadratically.
+        *   Biological neuron analogy: Hubel &amp; Wiesel Nobel Prize. Spiking Neural Networks (SNN).
+        *   ASR errors: &quot;торче-то&quot; (PyTorch), &quot;почнорм&quot; (BatchNorm), &quot;минист&quot; (MNIST), &quot;хубилью и визелю&quot; (Hubel and Wiesel), &quot;эсфары зайно&quot; (likely gibberish/ASR error for something like &quot;в них никто не обучает&quot;).
+
+3.  **Drafting Reasoning:**
+    *   Scan for candidates.
+    *   Check Whitelist: HSE, Avito, PyTorch, MNIST, BatchNorm, Dropout, CNN (implied), Spiking Neural Networks (SNN).
+    *   Check Terminology: &quot;бачнорм&quot; -&gt; BatchNorm (Whitelist), &quot;минист&quot; -&gt; MNIST (Whitelist), &quot;торче-то&quot; -&gt; PyTorch (Whitelist).
+    *   Check Literary Devices: &quot;Спойлер&quot;, &quot;страшилка на ночь&quot;, &quot;байка&quot;.
+    *   Check Errors: &quot;эсфары зайно&quot; (Hallucination/ASR error), &quot;хубилью и визелю&quot; (Transcription of Hubel &amp; Wiesel - likely correct name but ASR distorted), &quot;почнорм&quot; (BatchNorm).
+    *   Confidence: High on technical terms.
+    *   Constraint Check: Max 800 words reasoning. No loops.
+
+4.  **Selecting Candidates for JSON:**
+    *   Need to extract entities that fit the whitelist or are errors/devices.
+    *   Candidate 1: &quot;торче-то&quot; -&gt; PyTorch (Whitelist).
+    *   Candidate 2: &quot;минист&quot; -&gt; MNIST (Whitelist).
+    *   Candidate 3: &quot;бачнорм&quot; -&gt; BatchNorm (Whitelist).
+    *   Candidate 4: &quot;дроп-аут&quot; -&gt; Dropout (Whitelist).
+    *   Candidate 5: &quot;хубилью и визелю&quot; -&gt; Hubel and Wiesel (Not in whitelist, but specific name).
+    *   Candidate 6: &quot;эсфары зайно&quot; -&gt; Hallucination/ASR error.
+    *   Candidate 7: &quot;спайка&quot; / &quot;спайковые нейросети&quot; -&gt; Spiking Neural Networks (Not in whitelist, but technical term).
+    *   Candidate 8: &quot;Спойлер&quot; -&gt; Literary device.
+
+5.  **Refining Candidates for `keep_as_finding`:**
+    *   `keep_as_finding` = True if NOT whitelist AND NOT literary AND confidence &gt;= 0.7.
+    *   &quot;торче-то&quot; -&gt; Whitelist (PyTorch) -&gt; False.
+    *   &quot;минист&quot; -&gt; Whitelist (MNIST) -&gt; False.
+    *   &quot;бачнорм&quot; -&gt; Whitelist (BatchNorm) -&gt; False.
+    *   &quot;дроп-аут&quot; -&gt; Whitelist (Dropout) -&gt; False.
+    *   &quot;хубилью и визелю&quot; -&gt; Not whitelist, not literary, high confidence (Nobel Prize context). Keep? Yes.
+    *   &quot;эсфары зайно&quot; -&gt; Hallucination/ASR error. Keep as finding? No, it&#x27;s an error to be corrected or noted as noise. Usually findings are valid entities. But the instruction says `keep_as_finding=true` for valid entities. Errors go into `analysis.candidates` but might not be findings if they are just noise. Wait, the instruction says &quot;findings — только keep_as_finding=true&quot;. So errors like &quot;эсфары зайно&quot; should probably be marked as hallucination in candidates but not kept as findings.
+    *   &quot;спайка&quot; -&gt; Not whitelist, technical term. Keep? Yes.
+    *   &quot;Спойлер&quot; -&gt; Literary device -&gt; False.
+
+6.  **Constructing JSON:**
+    *   `analysis.candidates`: List of up to 12 items with evidence, guess, flags, confidence.
+    *   `analysis.summary`: One sentence summary.
+    *   `findings`: Filtered list.
+
+7.  **Final Review against Constraints:**
+    *   Reasoning &lt; 800 words.
+    *   No loops in reasoning.
+    *   JSON structure correct.
+    *   Whitelist applied correctly (HSE, Avito, PyTorch, MNIST, BatchNorm, Dropout).
+    *   Literary devices identified (&quot;Спойлер&quot;, &quot;страшилка&quot;).
+
+8.  **Reasoning Draft:**
+    Scanning the text for entities and errors. &quot;торче-то&quot; clearly maps to PyTorch (whitelist). &quot;минист&quot; refers to MNIST dataset (whitelist). &quot;бачнорм&quot; is BatchNorm (whitelist). &quot;дроп-аут&quot; is Dropout (whitelist). &quot;хубилью и визелю&quot; refers to Hubel and Wiesel, Nobel laureates, not in whitelist but specific names. &quot;спайка&quot; refers to Spiking Neural Networks, technical term not in whitelist. &quot;эсфары зайно&quot; appears to be ASR hallucination/gibberish near &quot;в них никто не обучает&quot;. &quot;Спойлер&quot; is a literary device marker. &quot;страшилка на ночь&quot; is colloquialism. Parameter counting logic (784+1) is standard CNN intro. Overfitting discussion is core content. No loops detected in reasoning process. Confidence high on technical terms, lower on ASR gibberish.
+
+    *Self-Correction on Reasoning:* Keep it concise and direct. Avoid &quot;Wait&quot;. Just state the observation.
+
+    *Candidate Selection:*
+    1. &quot;торче-то&quot; -&gt; PyTorch (Whitelist).
+    2. &quot;минист&quot; -&gt; MNIST (Whitelist).
+    3. &quot;бачнорм&quot; -&gt; BatchNorm (Whitelist).
+    4. &quot;дроп-аут&quot; -&gt; Dropout (Whitelist).
+    5. &quot;хубилью и визелю&quot; -&gt; Hubel &amp; Wiesel (Not whitelist, high confidence).
+    6. &quot;спайка&quot; -&gt; Spiking Neural Network (Not whitelist, high confidence).
+    7. &quot;эсфары зайно&quot; -&gt; ASR Error (Hallucination).
+    8. &quot;Спойлер&quot; -&gt; Literary Device.
+
+    *Findings:* Only items where `is_in_whitelist=false`, `is_literary_device=false`, `confidence &gt;= 0.7`.
+    So &quot;хубилью и визелю&quot; and &quot;спайка&quot; should be findings. &quot;торче-то&quot;, &quot;минист&quot;, etc. are whitelist so not findings.
+
+    *Wait, check whitelist again:*
+    Universities: ВШЭ...
+    Companies: Авито...
+    Tools: PyTorch...
+    Datasets: MNIST...
+    
+    So PyTorch, MNIST, BatchNorm, Dropout are Whitelist. They will have `is_in_whitelist=true`. Thus `keep_as_finding=false`.
+    Hubel &amp; Wiesel is not in whitelist. `is_in_whitelist=false`. Not literary. Confidence high. `keep_as_finding=true`.
+    Spiking Neural Networks (спайка) is not in whitelist. `is_in_whitelist=false`. Not literary. Confidence high. `keep_as_finding=true`.
+    &quot;эсфары зайно&quot; is likely error, confidence low or marked as hallucination.
+
+    Let&#x27;s finalize the JSON structure.
+
+    *Reasoning Word Count:* Keep it tight.
+
+    *JSON Structure:*
+    ```json
+    {
+      &quot;analysis&quot;: {
+        &quot;candidates&quot;: [...],
+        &quot;summary&quot;: &quot;...&quot;
+      },
+      &quot;findings&quot;: [...]
+    }
+    ```
+
+    Wait, the prompt asks for `analysis.candidates`, `analysis.summary`, `findings`. I need to ensure keys match exactly.
+
+    Let&#x27;s write the reasoning first.
+
+    Reasoning:
+    Text discusses CNN parameters and overfitting. &quot;торче-то&quot; is colloquial for PyTorch (whitelist). &quot;минист&quot; refers to MNIST dataset (whitelist). &quot;бачнорм&quot; is BatchNorm (whitelist). &quot;дроп-аут&quot; is Dropout (whitelist). &quot;хубилью и визелю&quot; refers to Hubel and Wiesel, Nobel laureates in neuroscience, not in whitelist. &quot;спайка&quot; refers to Spiking Neural Networks, technical term not in whitelist. &quot;эсфары зайно&quot; is likely ASR hallucination near &quot;в них никто не обучает&quot;. &quot;Спойлер&quot; is a literary device marker. Parameter calculation (784+1) is standard intro. Overfitting discussion is core content. No loops detected in reasoning process. Confidence high on technical terms, lower on ASR gibberish.
+
+    Okay, ready to generate JSON.
+
+    Wait, one more check: &quot;ВШЭ&quot; is in whitelist (Universities). &quot;Авито&quot; is in whitelist (Companies).
+    &quot;магистратуре Авито&quot; -&gt; Avito Master&#x27;s program.
+    &quot;магистратуре искусственный интеллект&quot; -&gt; AI Master&#x27;s.
+    These are context, not necessarily entities to extract unless specific names.
+
+    Okay, proceeding with generation.
+
+    Wait, constraint: &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot; (One pass, list candidates one line each).
+    Constraint: &quot;МАКСИМУМ 800 СЛОВ в reasoning.&quot;
+    Constraint: &quot;Сразу заполняй JSON, не разглядывай долго.&quot;
+
+    I will write the reasoning in the thought block or as part of the output? The prompt says &quot;Reasoning: один проход...&quot;. Usually, this means the output should contain a `reasoning` field or just the JSON?
+    Looking at the instruction: &quot;Заполни схему. Reasoning короткий (до 800 слов), без циклов.&quot;
+    And &quot;Сразу заполняй JSON&quot;.
+    Usually, for these tasks, the reasoning is part of the output JSON or a separate block before JSON.
+    However, standard practice for this specific prompt style (&quot;Ты — эксперт-асессор...&quot;) often implies the reasoning is internal or a specific field.
+    Wait, looking at &quot;WHITELIST... 4 ТИПА ОШИБОК... АЛГОРИТМ&quot;.
+    The algorithm says: &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot;
+    Then &quot;JSON: 1. analysis.candidates...&quot;.
+    It does not explicitly say &quot;Output JSON only&quot;. But &quot;Сразу заполняй JSON&quot; suggests the main output is JSON.
+    However, I need to provide the reasoning text as requested (&quot;Reasoning короткий&quot;).
+    I will put the reasoning text before the JSON block to be safe, or include it if there&#x27;s a field. The prompt says &quot;Заполни схему.&quot; (Fill the schema). The schema implies JSON structure.
+    But &quot;Reasoning: один проход...&quot; is an instruction for *me* (the model) on how to think, OR it asks for a reasoning field in the output.
+    Given &quot;Сразу заполняй JSON&quot;, I will output the JSON. But where does the reasoning go?
+    Usually, in these specific &quot;Assessor&quot; prompts, the reasoning is expected to be visible or part of the analysis.
+    Let&#x27;s look at &quot;АЛГОРИТМ&quot;: &quot;Reasoning: один проход...&quot;. This sounds like an instruction for the internal process.
+    But then it says &quot;Заполни схему.&quot;
+    I will add a `reasoning` field inside the JSON or just output the text then JSON.
+    Actually, looking at similar tasks, often the reasoning is expected to be in a specific field or just text before.
+    Let&#x27;s check the JSON structure requested: &quot;JSON: 1. analysis.candidates... 2. analysis.summary... 3. findings&quot;.
+    It does not list `reasoning` in the JSON schema.
+    So I should probably output the reasoning text *before* the JSON, or just ensure the JSON is correct and the reasoning is implicit?
+    No, &quot;Reasoning короткий (до 800 слов)&quot; implies I must output it.
+    I will output the reasoning text first, then the JSON.
+
+    Wait, re-reading: &quot;Сразу заполняй JSON, не разглядывай долго.&quot;
+    This might mean &quot;Don&#x27;t spend time thinking in the output, just give JSON&quot;.
+    But &quot;Reasoning короткий&quot; is a constraint on the reasoning *content*.
+    Okay, I will write the reasoning text as a separate block before the JSON to satisfy &quot;Reasoning короткий&quot;, then the JSON.
+
+    Wait, one more check on `keep_as_finding`.
+    Logic: `keep_as_finding=true` ⟺ `is_in_whitelist=false` AND `is_literary_device=false` AND `confidence_estimate &gt;= 0.7`.
+    So &quot;хубилью и визелю&quot; (Hubel &amp; Wiesel) -&gt; Not whitelist, not literary, high confidence -&gt; True.
+    &quot;спайка&quot; (Spiking) -&gt; Not whitelist, not literary, high confidence -&gt; True.
+    &quot;торче-то&quot; (PyTorch) -&gt; Whitelist -&gt; False.
+    &quot;минист&quot; (MNIST) -&gt; Whitelist -&gt; False.
+    &quot;бачнорм&quot; (BatchNorm) -&gt; Whitelist -&gt; False.
+    &quot;дроп-аут&quot; (Dropout) -&gt; Whitelist -&gt; False.
+    &quot;Спойлер&quot; -&gt; Literary -&gt; False.
+
+    Okay, plan confirmed.
+
+    Wait, I need to check if &quot;Hubel and Wiesel&quot; is in the whitelist.
+    Whitelist: Universities, Companies, Tools, PyTorch, Platforms, Datasets.
+    Names of people are NOT in the whitelist. So `is_in_whitelist=false`.
+    Correct.
+
+    Final check on Reasoning length: Max 800 words. I will keep it concise.
+
+    One more thing: &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot;
+    This instruction is for the *reasoning text* content. I should list candidates in the reasoning text as one line each?
+    &quot;Reasoning: один проход по чанку, выпиши кандидатов одной строкой каждый.&quot;
+    Okay, I will format the reasoning section to list candidates clearly.
+
+    Wait, looking at the instruction &quot;Сразу заполняй JSON&quot;. This might conflict with &quot;Reasoning короткий&quot;.
+    If I output text then JSON, it&#x27;s fine.
+    I will prioritize the JSON structure as the main deliverable but include the reasoning text as requested by &quot;Reasoning короткий&quot;.
+
+    Actually, looking at the prompt structure:
+    &quot;Заполни схему.&quot; (Fill the schema).
+    &quot;Reasoning: один проход...&quot; (Algorithm instruction).
+    I will output the reasoning text first, then the JSON.
+
+    Wait, I need to be careful about the `reasoning` field in JSON. The schema says:
+    1. analysis.candidates
+    2. analysis.summary
+    3. findings
+    It does NOT say `reasoning`. So I should not put reasoning inside JSON if not specified.
+    But the instruction says &quot;Reasoning короткий...&quot;.
+    I will output the reasoning text as a preamble, then the JSON.
+
+    Wait, one detail: &quot;WHITELIST (is_in_whitelist=true, НЕ ОШИБКА)&quot;.
+    So if it&#x27;s in whitelist, `is_in_whitelist=true`.
+    And `keep_as_finding` requires `is_in_whitelist=false`.
+    So whitelist items are NOT findings.
+
+    Okay, ready.
+
+    One detail on &quot;эсфары зайно&quot;. It&#x27;s clearly ASR error (Hallucination). Confidence low or marked as error. I will mark it as hallucination in candidates but not keep as finding.
+
+    Let&#x27;s draft the reasoning text to be concise and follow the &quot;one line per candidate&quot; rule if possible, or just list them.
+    &quot;Reasoning: Scanning text for entities and errors. &#x27;торче-то&#x27; maps to PyTorch (whitelist). &#x27;минист&#x27; maps to MNIST (whitelist). &#x27;бачнорм&#x27; maps to BatchNorm (whitelist). &#x27;дроп-аут&#x27; maps to Dropout (whitelist). &#x27;хубилью и визелю&#x27; refers to Hubel and Wiesel (not whitelist, high confidence). &#x27;спайка&#x27; refers to Spiking Neural Networks (not whitelist, high confidence). &#x27;эсфары зайно&#x27; is ASR hallucination. &#x27;Спойлер&#x27; is literary device. Parameter counting logic is standard. No loops detected.&quot;
+
+    This fits the &quot;one line per candidate&quot; vibe roughly.
+
+    Okay, generating output.</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (2570 chars)</summary>
+        <pre>{
+  &quot;analysis&quot;: {
+    &quot;candidates&quot;: [
+      {
+        &quot;evidence&quot;: &quot;торче-то&quot;,
+        &quot;my_guess&quot;: &quot;PyTorch&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;минист&quot;,
+        &quot;my_guess&quot;: &quot;MNIST&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;бачнорм&quot;,
+        &quot;my_guess&quot;: &quot;BatchNorm&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;дроп-аут&quot;,
+        &quot;my_guess&quot;: &quot;Dropout&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;хубилью и визелю&quot;,
+        &quot;my_guess&quot;: &quot;Hubel and Wiesel&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.85,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;спайка&quot;,
+        &quot;my_guess&quot;: &quot;Spiking Neural Network&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.85,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;эсфары зайно&quot;,
+        &quot;my_guess&quot;: &quot;ASR Hallucination&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.3,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;Спойлер&quot;,
+        &quot;my_guess&quot;: &quot;Literary Device&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      }
+    ],
+    &quot;summary&quot;: &quot;Лектор обсуждает параметры CNN на MNIST, методы регуляризации (BatchNorm, Dropout) и упоминает спайковые нейросети с ссылкой на Нобелевскую премию Хаббла и Визеля.&quot;
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;low&quot;,
+      &quot;evidence&quot;: &quot;хубилью и визелю&quot;,
+      &quot;suggestion&quot;: &quot;Хабблом и Визелем&quot;
+    ,
+    &quot;confidence&quot;: 0.85,
+    &quot;explanation&quot;: &quot;Имена Нобелевских лауреатов искажены ASR.&quot;
+    },
+    {
+      &quot;error_type&quot;: &quot;hallucination&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;эсфары зайно&quot;,
+      &quot;suggestion&quot;: &quot;[Удалить/Исправить на контекст]&quot;
+    ,
+    &quot;confidence&quot;: 0.9,
+    &quot;explanation&quot;: &quot;Явная бессмыслица, не соответствующая контексту речи.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (7943 chars)</summary>
+        <pre>Нет, все, все нормально. Опечатки вроде нет. Да. Значит, давайте посчитаем, сколько у нас всего параметров. Значит, 784 плюс 1. 1 это наше смещение. Умножить на 1000 плюс 1000 плюс 1 на 10. То есть у нас как бы два линия слоя в торче-то. С нелинейностью посередине, нелинейность необучаемая. Значит, у нас получается, ну вот где-то там 795000 параметров. Это очень много параметров. У вас почти миллион параметров на то, чтобы распознать циферки. Ну, типа миллион обучаемых весов. Это ж много. И, значит, как мы с вами уже обсуждали. Если у нас много параметров, мы переобучаемся. То есть, в принципе, у нас с вами. Ну, я бы сказал, в deep learning есть как бы есть данные, а есть количество параметров. И вот нам хочется, чтобы данных у нас было все-таки больше, чем параметров. Тут у нас, к сожалению, так не получается. И нам от этого грустно, мы переобучаем. Вы можете сказать, что, ну, вообще-то, вообще-то. Мы же уже поняли, что делаете, если у нас много параметров. Давайте мы возьмем с вами почнорм. Да, значит, 1000 плюс 1. Это вот смещение, которое на выходном слое номер 2. Ну, то есть, да. Это смещение в скрытом слое на выход. Тут вот как бы у нас два слоя, получается, два вот этих. Короче, у нас весов, у нас стрелочки идут слева от кружочков справа от кружочков. Вот у нас есть два разных смещения, потому что левые стрелочки есть и правые стрелочки. Соответственно, есть дропаут. Дропаутом мы бьем, значит, битые по башке нашей нейронки. Говорим, пожалуйста, не переобучайся. У нас есть бачнорм. Мы все это дружно используем. Пытаемся нашу нейронку успокоить и вбить в нее знания не переобучение. На что на самом деле можно посмотреть статьи древние. То есть действительно старые сети можно посмотреть статьи. И увидеть, что как бы можно и без дроп-аута договориться. То есть конкретно в случае МИСТА. Даже использование архитектуры по типу, не знаю, вот можно 2500 нейронов, потом 2000, потом 1500, потом 15 и 10. Вот у нас будет 0,35% ошибка на валидации. Сейчас. А, вот best тест error- вот даже 0,32%. Да, то есть у нас ошибка получается меньше процента, меньше 0,5%. То есть и это на тесте, то есть мы вроде как не переобучились, хотя весов у нас вон 11 миллионов на секундочку. Что очень-очень много, но мы смогли не переобучиться. Какая с этим есть проблема все равно? Ну, допустим, у нас с вами не получилось. То есть с МИСТом мы знаем, что работает. А давайте, ну, все-таки картинки 28 на 28 пикселей не звучат как что-то, что мы используем в нынешние времена. Хочется верить, что у вас есть камера или телефон с камерой. И картинки, которые вы вот фоткаете, они, ну, наверное, чуть-чуть больше, чем 28 на 28. Сколько-нибудь адекватная картинка человеческая. Это хотя бы 224 на 224. Почему вот такие значения появляются, мы узнаем в следующих сериях. Но вот есть такой популярный датасет, в котором там миллионы картинок. В нем вот 224 на 224. И это все равно такая шакалистая картинка, которую снимали еще на кнопочные Nokia. Но все равно, да, значит, попытайтесь на досуге посчитать, сколько вам понравится параметров, если вы возьмете вот такую картинку. А дальше вы возьмете слои 15010. Спойлер. У вас будет очень много параметров. Ну и соответственно вопрос, как бы как с этим быть, да. То есть, у нас с вами от того, что мы поменяли размер картинки на входе. Количество параметров выросло просто параметров, в каком-то смысле квадратично по размеру картинки. Это очень какая-то невыгодная история. То есть мы и сети получаем огромные. И при этом мы с вами все еще, ну как бы можем переобучиться. То есть нас это тоже пугает. Можем ли мы как-то сетку сделать с меньшим количеством параметров, меньшее количество параметров и переобучится с меньшей вероятностью, и при этом меньшее количество параметров нам еще и учить удобнее, потому что оно лежит на видеокарте, оно в нее нормально помещается. Значит, вот все эти рассказы они примерно из начала нулевых. В начале нулевых наши видеокарты были. Я не знаю, сколько присутствующих собирали компьютеры в начале нулевых. Ну, в общем, мало у них было памяти у видеокарты. Мало. Там, как бы в целом память измерялась пока еще не десятками гигабайт, мягко скажем. Вот. Ну, то есть, действительно проблема в том, что у нас компыты слабые, и нам хочется еще и на них влезать. Да, вот игр действительно было много, и их еще и оптимизировали хорошо. Не то что нынче. Плюс, с картинками мы еще с вами что знаем. Мы еще с вами знаем, что вот это все цифра 8. Согласны? Ну, вроде бы да, все это похоже на цифру 8. Но значит, если мы вот эта картинка 28 на 28 пикселей. Это вот как раз минист. Ну, он просто раскрашен красно синим, неважно, по жизни он черно-белый. Это просто другая колормаска. Вот если мы с вами эту восьмерку возьмем, если мы ее вытянем в вектор, то от того, что мы ее вытянули в вектор, у нас кардинально разные участки картинки, будут срабатывать. Ну, то есть, вот мы восьмерку отсюда подвинули сюда, теперь у нас вот эти вот первые 5 рядов, они нулями забиты. А тут-то нет. Но при этом это все еще та самая восьмерка. То есть звучит странно то, что мы не обузим это свойство картинки. Ну, то есть то свойство картинки, что от того, что я картинку, как бы если я свой фотоаппарат чуть-чуть подвигаю, кардинальным образом, то, что я сфоткал, не поменяется. Моя восьмерка останется восьмеркой. Типа из-за того, что я в зуме свое лицо вот так вот подвинул, я все еще марк. Кажется, что хотелось бы, наверное, заабузить эту фичу. То есть мы хотим воспользоваться знанием о том, что в картинках, даже если какой-то объект подвинулся, это все еще этот объект. Давайте пытаться придумать что-нибудь, что позволит нам это сделать. Значит, сначала будет страшилка на ночь. Ну, просто такой фан факт. Сколько присутствующих человек знают о том, что нейронки копируют типа биологические нейроны. Ну, слышали такую байку хотя бы. Вот на месте плюс-минус слышали, вот в Zoom один плюсик есть, второй подъехал. Ну, то есть вы, наверное, слышали про то, что нейронки типа типа копируют. А вроде как это неправда. Да, это неправда. То есть нейронки не копируют вам человеческий нейрон или там нейрон кошечки собачки. Но это не помешает нам проводить красивые аналоги. Значит, красивые аналогии наше все, устроится. Вообще разные, я абсолютно согласен. И действительно, пожалуйста, не говорите, что нейронки вот такие- это нейронки, которые у нас в голове. Они, правда, очень по-разному работают. Но аналогии красивые проводить можно. Ставя звездочку, что все сложнее в этой жизни. Значит, это Нобелевка какого-то достаточно старого года, которая досталась хубилью и визелю по медицине. В чем суть. Значит, решило как-то человечество понять, как работают нейроны. Если вам интересны нейронные сети, которые в большей степени. Да, мы будем почти картинку вращать по оси. Значит, в большей степени нейронки, которые подобны нашим, они называются спайковые нейросети. Мы про них вообще не говорим. Более того, насколько мне известно, ни в магистратуре Авито, ни в магистратуре искусственный интеллект про них никто ничего не говорит. Применения они пока не нашли, но процессоры под них уже стояли. Вот. Ну, то есть, они как бы работают не то чтобы лучше, чем обычные нейронки, они просто прикольные. Ну, мы их исследуем, потому что они прикольные. Но если вы пойдете в какой-нибудь Яндекс.Авита, выберите свой любимый бигтех, в нем спайковые нейронки никто не обучает. Эсфары зайно. Значит. Что такое спайка? Это вот такая вот штука. Ну, такой пик. Да, то есть спайка, спайк. Вот-вот-вот-вот. Это вот оно. Значит, что мы можем сделать? Мы можем взять иголочку. К иголочке подключить усилок. Иголочку воткнуть в нейрон. Нейрон у нас благополучно, ну, нейроны друг с другом общаются электрическими сигналами. Ну и, соответственно, электрические сигналы маленькие, при помощи уселка мы получим с вами большой сигнал. Этот большой сигнал мы нарисуем на осциллографе и будем смотреть. Да, то есть, вот мы иголочкой тыкнули в нейрончик, и смотрим на сигнал, который нам прилетает.</pre>
+      </details>
+    </div>
+    <div class="chunk chunk-ok">
+      <div class="chunk-header">
+        <span class="chunk-num">#002</span>
+        <span class="findings-count">1 findings</span>
+        <span class="elapsed" title="elapsed wallclock time">36.0s</span>
+        <span class="tps" title="output decode rate: completion_tokens / elapsed_sec">
+          87.0 tok/s
+        </span>
+        <span class="tokens" title="completion_tokens (output)">
+          3,134 tok
+        </span>
+        
+        <div class="chips"><span class="chip" style="background:#3b82f622;color:#3b82f6;border:1px solid #3b82f655;">terminology: 1</span></div>
+      </div>
+      <div class="chunk-text-preview">И вот один вот такого типа мотив, мы пометим вот палочкой. И, значит, потыкав в разные нейроны, собрав информацию со всех, мы можем. А это пока просто красивая картинка. Значит, мы можем собрать вот такого плана картинку. Да, то есть вот ту…</div>
+      
+    <table class="findings">
+      <thead>
+        <tr>
+          <th>type</th><th>severity</th>
+          <th>evidence (цитата из транскрипции)</th>
+          <th>suggestion (как должно быть)</th>
+          <th>conf</th><th>explanation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="background:#3b82f6;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">terminology</span></td>
+          <td><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap;">high</span></td>
+          <td class="evidence"><code>максимум свертки инвариантинг сдвигу</code></td>
+          <td class="suggestion">максимум свертки инвариантен сдвигу</td>
+          <td class="conf">0.95</td>
+          <td class="expl">ASR ошибочно транскрибировал прилагательное &#x27;инвариантен&#x27; как глагол &#x27;инвариантинг&#x27;, что нарушает грамматическую структуру и технический смысл.</td>
+        </tr></tbody>
+    </table>
+      
+      <details class="analysis" open>
+        <summary>🔬 SGR Analysis: 6 candidates → 2 findings</summary>
+        <table class="candidates">
+          <thead>
+            <tr>
+              <th>keep</th><th>evidence (кандидат)</th>
+              <th>my_guess</th><th>whitelist?</th>
+              <th>literary?</th><th>conf</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>максимум свертки инвариантинг сдвигу</code></td>
+              <td>инвариантен сдвигу</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>в торче слоем кон в 2D</code></td>
+              <td>PyTorch Conv2d</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.98</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>в Zoom предлагают 70,67</code></td>
+              <td>Zoom (платформа)</td>
+              <td>✓</td>
+              <td>·</td>
+              <td class="conf">0.95</td>
+            </tr>
+            <tr class="candidate-keep">
+              <td>✓</td>
+              <td><code>фильтры собеля</code></td>
+              <td>Sobel filters</td>
+              <td>·</td>
+              <td>·</td>
+              <td class="conf">0.90</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>неокрепшие умы</code></td>
+              <td>метафора (литературный прием)</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.85</td>
+            </tr>
+            <tr class="candidate-drop">
+              <td>✗</td>
+              <td><code>котик выжил</code></td>
+              <td>сленг/метафора (литературный прием)</td>
+              <td>·</td>
+              <td>✓</td>
+              <td class="conf">0.80</td>
+            </tr></tbody>
+        </table>
+        <p class="analysis-summary">📝 <i>Лектор объясняет принцип работы сверточных слоев через биологическую аналогию с зрительной корой кота и упоминает фильтры Собеля и библиотеку PyTorch, допуская одну ASR-ошибку в термине инвариантность.</i></p>
+      </details>
+      
+      <details class="reasoning">
+        <summary>🧠 Reasoning модели (8211 chars)</summary>
+        <pre>Thinking Process:
+
+1.  **Analyze the Request:**
+    *   **Role:** Expert Assessor of Russian ML/DL/RecSys lecture transcriptions (HSE context).
+    *   **Speaker:** Vyacheslav. Audience: Masters at HSE and partners (Avito, T-Bank, etc.).
+    *   **Task:** Analyze a specific chunk of ASR transcription.
+    *   **Constraints:**
+        *   Reasoning max 800 words.
+        *   Fill JSON immediately (no long deliberation).
+        *   No loops in reasoning (&quot;Wait, X → Y?&quot;).
+        *   One candidate per thought. Low confidence (&lt; 0.7) -&gt; skip.
+        *   Whitelist: Universities, Companies, Frameworks, PyTorch ops, Platforms, Datasets (is_in_whitelist=true is NOT an error).
+        *   Literary Devices: Specific Russian colloquialisms/pauses (is_literary_device=true).
+        *   Errors: Terminology, Hallucination (ASR loops), Grammar, Gap.
+        *   Output Format: JSON with `analysis.candidates`, `analysis.summary`, `findings`.
+        *   `keep_as_finding=true` iff `is_in_whitelist=false` AND `is_literary_device=false` AND `confidence_estimate &gt;= 0.7`.
+
+2.  **Analyze the Input Text:**
+    *   **Content:** Lecture about CNNs, specifically convolutional layers, filters (Sobel), and biological inspiration (neurons in cat visual cortex).
+    *   **Key Terms:** &quot;спайк&quot; (spike), &quot;нейронки&quot; (neurons/neural nets), &quot;свертка&quot; (convolution), &quot;фильтр&quot; (filter), &quot;Собеля&quot; (Sobel), &quot;Zoom&quot;, &quot;в торче&quot; (in PyTorch).
+    *   **ASR Issues:**
+        *   &quot;мотив, мы пометим вот палочкой&quot; -&gt; likely referring to a visual stimulus or neuron activation.
+        *   &quot;неокрепшие умы&quot; -&gt; metaphorical.
+        *   &quot;котик выжил&quot; -&gt; anecdote about experiments.
+        *   &quot;1 умножить на 1 плюс 2 на 0...&quot; -&gt; calculation example.
+        *   &quot;в торче слоем кон в 2D&quot; -&gt; PyTorch `Conv2d`.
+        *   &quot;максимум свертки инвариантинг сдвигу&quot; -&gt; &quot;invariant to shift&quot;.
+        *   &quot;товарища собеля&quot; -&gt; Sobel filters.
+        *   &quot;в Zoom предлагают 70,67&quot; -&gt; likely referring to a poll or quiz option (Zoom platform).
+    *   **Potential Errors:**
+        *   &quot;инвариантинг&quot; -&gt; ASR hallucination for &quot;инвариантен&quot;.
+        *   &quot;мотив&quot; -&gt; maybe &quot;модель&quot;? Or context-specific.
+        *   &quot;палочкой&quot; -&gt; visual stimulus (line).
+        *   &quot;в торче&quot; -&gt; PyTorch.
+        *   &quot;Zoom&quot; -&gt; Platform.
+
+3.  **Drafting Reasoning (Internal Monologue):**
+    *   Scan for whitelist items: &quot;ВШЭ&quot;, &quot;котик&quot;, &quot;Zoom&quot;, &quot;в торче&quot;, &quot;Собеля&quot;.
+    *   Scan for errors: &quot;инвариантинг&quot; (terminology/ASR), &quot;мотив&quot; (unclear context, maybe &#x27;model&#x27;?), &quot;палочкой&quot; (colloquial).
+    *   Check literary devices: &quot;неокрепшие умы&quot;, &quot;товарищи&quot;, &quot;адванст&quot;.
+    *   Confidence check: Most terms are clear. &quot;инвариантинг&quot; is definitely an error. &quot;Zoom&quot; is a platform.
+    *   Constraint Check: Max 800 words reasoning. No loops.
+
+4.  **Constructing JSON:**
+    *   `candidates`: List of potential corrections/identifications.
+    *   `summary`: One sentence about the chunk content (CNN intro, biological analogy, Sobel filters).
+    *   `findings`: Only high-confidence errors or specific findings not in whitelist.
+
+5.  **Refining Candidates:**
+    *   &quot;инвариантинг&quot; -&gt; &quot;инвариантен&quot; (Terminology/ASR).
+    *   &quot;в торче&quot; -&gt; PyTorch (Whitelist).
+    *   &quot;Zoom&quot; -&gt; Platform (Whitelist).
+    *   &quot;Собеля&quot; -&gt; Sobel (Whitelist/Dataset/Concept).
+    *   &quot;неокрепшие умы&quot; -&gt; Literary device.
+    *   &quot;мотив&quot; -&gt; Unclear, maybe skip or mark as gap. Let&#x27;s assume it&#x27;s a transcription artifact for &quot;модель&quot; or just context. Better to flag as potential terminology if it makes no sense, but here it might be &quot;мотив&quot; (motif) in a visual context? Actually, likely &quot;модуль&quot; or just filler. Let&#x27;s focus on clear errors.
+    *   &quot;максимум свертки инвариантинг сдвигу&quot; -&gt; Clear terminology error.
+
+6.  **Finalizing JSON Structure:**
+    *   Ensure `keep_as_finding` logic is applied correctly.
+    *   Whitelist items should have `is_in_whitelist=true`.
+    *   Errors should have `is_in_whitelist=false`.
+
+7.  **Writing Reasoning:**
+    *   Keep it concise. Identify &quot;инвариантинг&quot; as ASR error for &quot;инвариантен&quot;. Identify &quot;в торче&quot; as PyTorch reference. Identify &quot;Zoom&quot; as platform. Note colloquialisms like &quot;котик&quot;, &quot;адванст&quot;.
+    *   Avoid loops.
+
+8.  **Final Review:**
+    *   Word count check on reasoning.
+    *   JSON validity.
+    *   Whitelist accuracy (PyTorch, Zoom, Sobel are whitelisted).
+
+Let&#x27;s write the reasoning first to ensure length compliance.
+Reasoning: Text discusses CNNs via biological analogy (cat visual cortex). ASR errors include &quot;инвариантинг&quot; instead of &quot;инвариантен&quot;. &quot;в торче&quot; refers to PyTorch library. &quot;Zoom&quot; is a platform mentioned for a poll. &quot;Собеля&quot; refers to Sobel filters. Colloquialisms like &quot;котик&quot;, &quot;адванст&quot;, &quot;товарищи&quot; are literary devices. Terminology check: &quot;спайк&quot; (spike), &quot;свертка&quot; (convolution). No major hallucinations found other than ASR noise. Confidence high on PyTorch and Zoom identification.
+
+Okay, ready to generate JSON.
+
+Wait, check whitelist again:
+Universities: ВШЭ...
+Companies: Авито... Яндекс...
+Tolls (Tools): PyTorch, torch, TensorFlow...
+PyTorch ops: nn.Linear...
+Platforms: Zoom...
+Datasets: MNIST...
+
+&quot;Собеля&quot; is not explicitly in the whitelist list provided in the prompt instructions (it lists datasets like MNIST, CIFAR, etc., and tools like PyTorch). However, &quot;Sobel&quot; is a standard concept. The prompt says &quot;НЕ ОШИБКА&quot; for whitelist items. If &quot;Sobel&quot; isn&#x27;t in the explicit list, I should treat it as a finding or just note it. The prompt lists &quot;Datasets: ... BERT, T5...&quot;. It doesn&#x27;t list specific filter names like Sobel in the whitelist section explicitly, but it mentions &quot;ML/DL/RecSys&quot;. Usually, standard concepts are allowed. But strictly following the prompt&#x27;s whitelist:
+&quot;Тулы: PyTorch, torch... TensorFlow... JAX... Numpy... Pandas... Scikit... Keras... ONNX... CUDA... vLLM... Lightning... wandb... MLflow... DVC... HF.&quot;
+&quot;Платформы: Zoom...&quot;
+&quot;Датасеты: MNIST...&quot;
+
+&quot;Sobel&quot; is not in the whitelist list. So `is_in_whitelist` should be false for &quot;Собеля&quot;. But it&#x27;s a correct term. I will mark it as a finding if confidence is high, or just note it. Actually, since it&#x27;s a correct technical term not in the specific whitelist list provided in the prompt instructions (which seems to be a subset), I should treat it as a valid finding if confidence is high.
+Wait, &quot;PyTorch&quot; IS in whitelist. &quot;Zoom&quot; IS in whitelist.
+&quot;Собеля&quot; is NOT in the provided whitelist text. So `is_in_whitelist=false`.
+&quot;инвариантинг&quot; -&gt; Error (Terminology).
+
+Let&#x27;s finalize the JSON content.
+
+Reasoning Draft:
+Текст описывает биологическую аналогию работы CNN на примере зрительной коры кота. ASR ошибается в слове &quot;инвариантинг&quot;, правильно &quot;инвариантен&quot;. Упоминание &quot;в торче&quot; относится к библиотеке PyTorch (whitelist). Платформа Zoom упомянута для опроса. Термин &quot;Собеля&quot; относится к фильтрам, но не в whitelist. Сленг (&quot;котик&quot;, &quot;адванст&quot;) маркируется как литературный прием. Термины &quot;спайк&quot;, &quot;свертка&quot; корректны. Ошибок грамматики нет, кроме ASR шума.
+
+Word count: ~100 words. Well under 800 limit.
+
+JSON Structure:
+`analysis.candidates`: List of objects with `evidence`, `my_guess`, `is_in_whitelist`, `is_literary_device`, `confidence_estimate`, `keep_as_finding`.
+`analysis.summary`: One sentence.
+`findings`: Filtered list.
+
+Let&#x27;s build the candidates.
+1. &quot;инвариантинг&quot; -&gt; &quot;инвариантен&quot;. Error.
+2. &quot;в торче&quot; -&gt; PyTorch. Whitelist true.
+3. &quot;Zoom&quot; -&gt; Platform. Whitelist true.
+4. &quot;Собеля&quot; -&gt; Sobel filters. Not in whitelist list provided, but correct term. Keep as finding? Yes, if confidence high and not literary device.
+5. &quot;неокрепшие умы&quot; -&gt; Literary device (metaphor).
+
+Wait, instruction: &quot;keep_as_finding=true ⟺ is_in_whitelist=false AND is_literary_device=false AND confidence_estimate &gt;= 0.7&quot;.
+So for Whitelist items, `keep_as_finding` should be false (because `is_in_whitelist=true`).
+For errors like &quot;инвариантинг&quot;, `is_in_whitelist=false`, `is_literary_device=false`, so if confidence high, `keep_as_finding=true`.
+
+Let&#x27;s execute.
+
+One more check on whitelist: &quot;Тулы: PyTorch...&quot;. So &quot;в торче&quot; -&gt; PyTorch is whitelist.
+&quot;Платформы: Zoom...&quot;. So &quot;Zoom&quot; is whitelist.
+&quot;Собеля&quot; -&gt; Not in list. So `is_in_whitelist=false`.
+&quot;инвариантинг&quot; -&gt; Error. `is_in_whitelist=false`.
+
+Okay, proceeding to generate JSON.cw</pre>
+      </details>
+      
+      <details class="raw">
+        <summary>📝 Raw response (2153 chars)</summary>
+        <pre>{
+  &quot;analysis&quot;: {
+    &quot;candidates&quot;: [
+      {
+        &quot;evidence&quot;: &quot;максимум свертки инвариантинг сдвигу&quot;,
+        &quot;my_guess&quot;: &quot;инвариантен сдвигу&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;в торче слоем кон в 2D&quot;,
+        &quot;my_guess&quot;: &quot;PyTorch Conv2d&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.98,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;в Zoom предлагают 70,67&quot;,
+        &quot;my_guess&quot;: &quot;Zoom (платформа)&quot;,
+        &quot;is_in_whitelist&quot;: true,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.95,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;фильтры собеля&quot;,
+        &quot;my_guess&quot;: &quot;Sobel filters&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: false,
+        &quot;confidence_estimate&quot;: 0.90,
+        &quot;keep_as_finding&quot;: true
+      },
+      {
+        &quot;evidence&quot;: &quot;неокрепшие умы&quot;,
+        &quot;my_guess&quot;: &quot;метафора (литературный прием)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.85,
+        &quot;keep_as_finding&quot;: false
+      },
+      {
+        &quot;evidence&quot;: &quot;котик выжил&quot;,
+        &quot;my_guess&quot;: &quot;сленг/метафора (литературный прием)&quot;,
+        &quot;is_in_whitelist&quot;: false,
+        &quot;is_literary_device&quot;: true,
+        &quot;confidence_estimate&quot;: 0.80,
+        &quot;keep_as_finding&quot;: false
+      }
+    ],
+    &quot;summary&quot;: &quot;Лектор объясняет принцип работы сверточных слоев через биологическую аналогию с зрительной корой кота и упоминает фильтры Собеля и библиотеку PyTorch, допуская одну ASR-ошибку в термине инвариантность.&quot;
+  },
+  &quot;findings&quot;: [
+    {
+      &quot;error_type&quot;: &quot;terminology&quot;,
+      &quot;severity&quot;: &quot;high&quot;,
+      &quot;evidence&quot;: &quot;максимум свертки инвариантинг сдвигу&quot;,
+      &quot;suggestion&quot;: &quot;максимум свертки инвариантен сдвигу&quot;
+    ,
+    &quot;confidence&quot;: 0.95
+    ,
+    &quot;explanation&quot;: &quot;ASR ошибочно транскрибировал прилагательное &#x27;инвариантен&#x27; как глагол &#x27;инвариантинг&#x27;, что нарушает грамматическую структуру и технический смысл.&quot;
+    }
+  ]
+}</pre>
+      </details>
+      
+      <details class="chunk-text">
+        <summary>📄 Полный текст чанка (5620 chars)</summary>
+        <pre>И вот один вот такого типа мотив, мы пометим вот палочкой. И, значит, потыкав в разные нейроны, собрав информацию со всех, мы можем. А это пока просто красивая картинка. Значит, мы можем собрать вот такого плана картинку. Да, то есть вот тут каждая вот такая вот черточка- это вот такой спайк. И значит, ну, что исследование, что теория гласит о том, что чем больше у нас какого-то стимула, то есть какого-то воздействия, визуального или еще какого-то на неокрепшие умы, то, значит, тем вот больше спайков. То есть, если мы даем какой-то стимул, количество спайков у нас резко улетает вверх. Ну и потом оно со временем успокаивается. Ну и чего вот эти товарищи сделали. Взяли котика. Воткнули живому котику иголочку. Котик выжил, если что, это мало инвазивная история. На людях такого не делали, такое делали на обезьянках, на обезьянках тоже повторилось. Да, мы осуждаем тыкать в котиков, но котик выжил, все хорошо, все не очень плохо. Значит, собственно, оборудование для экспериментального обнаружения и изучение вот этой всей истории. Вот что нейронки типа как пытаются повторить. Вот у нас есть сигнал на экране. Вот у нас есть котик. Котик смотрит на сигнал на экране. Мы смотрим за тем, как реагируют нейроны из зрительной коры котика. И значит, что мы хотим. Смотрите, вот котику показывают стимул, маленькую черточку, едущую вниз. Вот конкретному нейрону в его голове на это пофигу. Ему это неинтересно. Палочка слишком маленькая. И палочка едет вниз. Вот она маленькая, едет вниз, но как бы вот нейрону все равно. Мы делаем палочку побольше, палочка побольше вызывает чуть большую реакцию котика. А вот если мы делаем палочку нужного размера, то конкретный нейрон начинает просто кричать о том, что смотрите здесь что-то интересное показывают. Вот это то, что мы как бы пытаемся повторить нейронками. Мы хотим, чтобы если у нас на картинке был какой-то паттерн, подходящий нам паттерн, нейронка об этом громко кричала. Вот. Вот мы хотим вот это. Ну и, соответственно, у котиков там еще показывают, что мозг котик. настолько адванст, что если палочка в другую сторону едет, то конкретному нейрону на это все равно. Если палочка слишком большая, то ему тоже все равно. Вот. Если вам интересно про это прочитать, то, в принципе, есть какая книжка. Можете почитать. Ну, вот нейронки, вот как бы, что мы хотим от нейронок, на самом деле мы хотим что-то похожее. Если у нас паттерн подходящего размера, нужный нам паттерн, то мы хотим его детектировать. Мы хотим его обнаруживать. Давайте мы придумаем механизм это сделать. Значит, иголочку у нас отобрали. Мы с вами все-таки машинлернеры, а не биологи и не медики. Утверждение следующее. Что-то похожее- это вот такая конструкция. Мы берем с вами картинку на входе. Ну, вот такую, и берем с вами фильтр. Фильтр будет потом обучаемый, пока об этом мы не думаем. Фильтр- это вот какой-то набор чиселок. Значит, дальше мы берем картиночку размером 4 на 4, фильтр размером 2 на 2. И вот эту 2 на 2 мы прикладываем к вот этой части. То есть, вот мы берем вот эту 2 на 2 область. 1 умножить на 1 плюс 2 на 0 плюс 3 на 0 плюс 1 на 4, ну 1 плюс 4 вроде бы 5. То есть мы собираем вот такую конструкцию. Дальше мы берем и сдвигаем вот эту конструкцию на один вправо. То есть мы операцию сначала вправо сдвигаем, потом сдвигаем влево вниз на один. Ну, как вы текст пишете, переносите на новую строку. Вы же символ за символом набираете, вот здесь мы как бы шаг за шагом двигаем. Вот, ну и вот у нас тут 1.1.1.01 плюс 2 плюс 4, ну, вроде бы 7. То есть мы вот такую операцию делаем. Эта операция называется в торче слоем кон в 2D. То есть операция, когда мы с вами берем вот так вот, как бы матрицу, здесь матрица 3 на 3. Вот мы матрицу 3 на 3 прикладыва к 3 на 3 области картинки, считаем и вот сдвигаем, как бы. Значит, это просто волшебные гифки на все случаи жизни. А что здесь есть прикольного и интересного. И действительно ли мы как-нибудь обузим вот эту фичу, используем эту фичу с тем, что. Ну, вот эта восьмерка, то, что мы ее подвинули, это все еще восьмерка. Используем это как-то. В каком-то смысле да. Почему? Потому что максимум свертки на самом деле инвариантинг сдвигу. То есть, если мы возьмем с вами вход, у которого у нас есть 1.1 где-нибудь снизу, и мы его будем искать вот нашим фильтром, то вот тут у нас на выходе будет максимум двойка. Если же теперь мы подвинем эту картинку, и вот этот паттерн уедет в левый верхний угол, от того, что мы фильтр поприкладываем, у нас максимум не поменялся. То есть максимум свертки инвариантен с двигом. В каком-то смысле мы действительно используем знание о том, что от того, что мы подвигали картинку, картинка существенно не поменялась, скорее всего. Вот. И вот вся эта история про свертки. Ну, в общем, это велосипед. Значит, существуют фильтры товарища собеля. Они тут показаны это, ну, можно сказать, взятие производной по направлению, можете по-другому называть. Но, в общем, вот это некие фильтры, которые выделяют конкретные линии. Горизонтальные, вертикальные или там можно поколдовать с матрицами и получить диагональные. Значит, фильтры собеля. Были придуманы. Попытайтесь просто угадать, в каком году. В каком году была придумана вот эта история с использованием свертки для поиска, уже сразу для поиска каких-то паттернов. Вот в Zoom предлагают 70,67. Ну, в общем, значит, статья 1961, если я верно помню. Но там злые языки говорят, что все придумано было еще раньше, просто в 61-м кто-то статью про это написал. Ну, в смысле, собери написал. Вот. То есть эта история, она старая. И в этом, кстати, на мой вкус еще одна прелесть компьютерного зрения в том, что это очень такой взрослый домен, в котором.</pre>
+      </details>
+    </div></div>
+        </section>
+
+</body></html>

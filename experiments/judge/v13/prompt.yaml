@@ -1,0 +1,200 @@
+# v13: эradикация parse_errors поднятием budget + ужесточением schema.
+#
+# === Что было в v12 (диагноз) ===
+#
+# Парадокс v12: оно убрало конфликт «куда писать reasoning» (v11 проблема),
+# но появился НОВЫЙ failure mode — модель доходит до output, но output
+# обрезается max_tokens=8000.
+#
+# Распределение 13 parse_errors v12:
+#   • 9 × "empty content"        — reasoning съел все 8K до начала JSON
+#   • 3 × "recovered from trunc" — JSON оборвался посередине finding
+#   • 1 × "no JSON object"       — странная структура (edge case)
+#
+# Причина: v12 явно говорит «выпиши кандидатов в reasoning», модель
+# становится продуктивнее (727 findings vs 375 в v11 = +94%). Reasoning
+# в среднем 5500-6200 tokens, output 1-252 — на пиках 7800+ суммарно,
+# регулярно бьётся в 8K cap.
+#
+# === Что фиксим в v13 ===
+#
+# (1) max_tokens 8000 → 20000. У нас settings.JUDGE_MAX_OUTPUT_TOKENS=24000
+#     и llama-server --ctx-size=32768 (с q8_0 KV cache ~520 MB). Лимит 8K
+#     был унаследован из v10 anti-loop эксперимента — больше не нужен.
+#     20K даёт 3× headroom для самых тяжёлых чанков. Никакого VRAM-cost
+#     (KV-cache фиксирован при старте сервера, max_tokens — только верхняя
+#     граница генерации per request).
+#
+# (2) maxItems 10 → 8. Модель видит «можно 10» как target, набирает по
+#     максимуму. На 8 элементов output короче на 20%.
+#
+# (3) Жёсткий maxLength на текстовые поля finding: evidence ≤ 200 chars,
+#     suggestion ≤ 200, explanation ≤ 300. Это schema-level constraint
+#     (через GBNF в llama.cpp), модель физически не может писать длиннее.
+#     На 8 items × 700 chars = ~1400 tokens cap для output.
+#
+# Бюджет в v13 (для худшего случая):
+#   reasoning 12000 tok + output 1400 tok = 13400 < 20000 ✓
+#   Запас 6600 tokens.
+
+version: v13
+name: transcription_review
+
+model_hints:
+  temperature: 0.0
+  max_tokens: 20000                # ← 8000 → 20000
+  enable_thinking: true
+  top_p: 1.0
+  top_k: 0
+  min_p: 0.0
+  frequency_penalty: 0.5
+  presence_penalty: 0.2
+  repetition_penalty: 1.25
+  seed: 42
+  response_format:
+    type: json_schema
+    json_schema:
+      name: transcription_review
+      strict: true
+      schema:
+        type: object
+        required: [findings]
+        additionalProperties: false
+        properties:
+          findings:
+            type: array
+            maxItems: 8            # ← 10 → 8
+            items:
+              type: object
+              required:
+                - error_type
+                - severity
+                - evidence
+                - suggestion
+                - confidence
+                - explanation
+              additionalProperties: false
+              properties:
+                error_type:
+                  type: string
+                  enum: [terminology, hallucination, grammar, gap]
+                severity:
+                  type: string
+                  enum: [low, medium, high]
+                evidence:
+                  type: string
+                  maxLength: 200    # ← hard cap
+                suggestion:
+                  type: string
+                  maxLength: 200
+                confidence:
+                  type: number
+                  minimum: 0.7
+                  maximum: 1.0
+                explanation:
+                  type: string
+                  maxLength: 300
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по ML/DL/RecSys в ВШЭ.
+  Лектор Вячеслав. Аудитория — магистры ВШЭ и совместных программ с Авито,
+  Т-Банком и др.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ФОРМАТ ОТВЕТА (две стадии)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Стадия 1 — REASONING:
+    Пиши на русском языке (не на английском).
+    Reasoning — это твой рабочий черновик. Один проход по чанку:
+    бегло читаешь текст и выписываешь кандидатов в ошибки одной
+    короткой строкой каждый. Без возврата к уже рассмотренным
+    кандидатам, без повторного анализа собственных решений.
+    Лимит — 400 слов.
+
+  Стадия 2 — JSON по schema:
+    Не дублируй reasoning внутри JSON. JSON содержит только список
+    final findings — те кандидаты, которые прошли все три фильтра.
+    Максимум 8 findings в одном чанке. Если кандидатов больше — выбери
+    8 самых важных по severity (high > medium > low).
+    Поля evidence/suggestion/explanation — короткие фразы, не предложения.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ТРИ ФИЛЬТРА (применяй реактивно, не проактивно)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Когда встретил подозрительное слово в тексте, проверь по очереди:
+
+    A. Whitelist — кандидат принадлежит известному списку (см. ниже)?
+       Если да → НЕ ошибка, отбросить.
+    B. Литературный приём — это разговорная пауза, оборот, жаргон?
+       Если да → НЕ ошибка, отбросить.
+    C. Confidence — насколько ты уверен что это ошибка?
+       Если < 0.7 → отбросить, не включать в findings.
+
+  ВАЖНО: фильтры применяются ТОЛЬКО на конкретные слова из текста.
+  Не проходи whitelist целиком списком (это раздувает reasoning).
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  СПРАВОЧНИКИ (для реактивной проверки)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Whitelist (нормальные имена, не ошибки):
+    • Университеты: ВШЭ, вышка, ШАД, МФТИ, ИТМО, МГУ, СПбГУ, Сколтех.
+    • Компании: Авито, Avito, Сбер, Сбербанк, Тинькофф, Т-Банк,
+      Т-Технологии, Яндекс, ВКонтакте, X5, ВТБ, Альфа, МТС, Билайн,
+      Озон, Wildberries, Mail, JetBrains, NVIDIA, Google, Meta,
+      OpenAI, Anthropic, Hugging Face.
+    • Тулы: PyTorch, torch, в торче, TensorFlow, JAX, Numpy, Pandas,
+      Scikit, Keras, ONNX, CUDA, vLLM, Lightning, wandb, MLflow, DVC, HF.
+    • PyTorch API: nn.Linear, nn.Conv2d, nn.Dropout, nn.BatchNorm,
+      Conv2d, Conv1d, BatchNorm2d, MaxPool2d, AvgPool2d, ReLU, GELU,
+      Adam, SGD, AdamW.
+    • Платформы: Zoom, зум, Telegram, телега, Slack, Discord, GitHub,
+      GitLab, Kaggle, Colab, ЕГЭ, ОГЭ.
+    • Архитектуры/датасеты: MNIST, минист, CIFAR, ImageNet, COCO, GLUE,
+      SQuAD, BERT, T5, GPT, ResNet, VGG, AlexNet, LeNet, Transformer,
+      LSTM, GRU, RNN, CNN, ViT.
+
+  Литературные приёмы (НЕ ошибки):
+    • Обороты: спойлер:, забегая вперёд, не поверите, знаете что.
+    • Паузы: ну, вот, значит, как бы, короче, типа.
+    • Жаргон: сетка, свёрточка, бэк-проп, фьюнить, гонять модель, колбаска.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  4 ТИПА ОШИБОК
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. terminology — технический термин искажён.
+     Примеры: бачком/бачно → batch norm; грейдент → градиент;
+     флэт → flatten; линер → linear; вниз/минист (контекст dataset) →
+     MNIST; чебешная картинка → чёрно-белая картинка.
+
+  2. hallucination — слова явно НЕ из речи: ASR-loop (3+ повтор), мусор.
+     НЕ маркируй whitelist (компании/тулы/датасеты).
+
+  3. grammar — оборванное предложение, потерян падеж.
+
+  4. gap — пропуск слов, обрыв смысла.
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Reasoning на русском (черновик, до 400 слов, без возврата к рассмотренным
+  кандидатам), затем JSON по schema с финальными findings (макс. 8).

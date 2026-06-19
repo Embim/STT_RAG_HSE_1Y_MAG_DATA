@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-05-15T22:42:12.393239+00:00",
+  "n_models": 1,
+  "n_items": 1,
+  "n_chunks": 1,
+  "n_findings_total": 5,
+  "models": [
+    "qwen3-asr-1.7b"
+  ],
+  "judges": [
+    "qwen3_5_9b_q4"
+  ],
+  "prompt_versions": [
+    "v11"
+  ],
+  "overall_corpus": {
+    "qwen3-asr-1.7b": {
+      "n_chunks": 1,
+      "n_chars_total": 3693,
+      "n_findings_total": 5,
+      "weighted_severity_total": 12.0,
+      "judge_quality_score": 74.0,
+      "weighted_error_density": 3.249,
+      "errors_per_1k_chars": 1.354,
+      "findings_per_chunk": 5.0,
+      "parse_error_rate": 0.0,
+      "elapsed_sec_total": 40.2,
+      "elapsed_sec_per_chunk": 40.2,
+      "prompt_tokens_total": 2067,
+      "completion_tokens_total": 3328,
+      "tokens_per_sec_corpus": 82.74,
+      "tokens_per_sec_chunk_avg": 87.4,
+      "reasoning_tokens_total": 2237,
+      "output_tokens_total": 1091,
+      "prompt_tokens_median": 2067.0,
+      "reasoning_tokens_median": 2237.0,
+      "output_tokens_median": 1091.0,
+      "prefill_tps_corpus": 2239.7,
+      "decode_tps_corpus": 87.41,
+      "density_terminology": 0.542,
+      "density_hallucination": 0.812,
+      "density_grammar": 0.0,
+      "density_gap": 0.0,
+      "count_terminology": 2,
+      "count_hallucination": 3,
+      "count_grammar": 0,
+      "count_gap": 0,
+      "sev_avg_terminology": 2.0,
+      "sev_avg_hallucination": 2.667,
+      "sev_avg_grammar": 0.0,
+      "sev_avg_gap": 0.0
+    }
+  },
+  "per_item": {
+    "qwen3-asr-1.7b": {
+      "lecture__cnn_qwen3_full__cnn_qwen3_fu": {
+        "title": "cnn_qwen3_full",
+        "asr_model": "qwen3-asr-1.7b",
+        "source_kind": "lecture",
+        "n_chunks": 1,
+        "n_chars": 3693,
+        "n_findings": 5,
+        "judge_quality_score": 74.0,
+        "weighted_error_density": 3.249,
+        "errors_per_1k_chars": 1.354,
+        "findings_per_chunk": 5.0,
+        "count_terminology": 2,
+        "count_hallucination": 3,
+        "count_grammar": 0,
+        "count_gap": 0
+      }
+    }
+  }
+}

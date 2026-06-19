@@ -1,0 +1,232 @@
+# v7: Schema-Guided Reasoning (SGR) + structured output через json_schema.
+#
+# Главное изменение vs v6:
+#   - llama.cpp получает json_schema (не просто json_object) — GBNF grammar
+#     constraint гарантирует валидный JSON по конкретной схеме.
+#     parse_error пропадёт как класс (модель физически не может выдать кривой
+#     JSON).
+#   - Схема включает ОБЯЗАТЕЛЬНУЮ секцию `analysis` с подсхемой кандидатов
+#     перед `findings` (SGR). Модель должна:
+#       1. Перечислить ВСЕХ подозрительных слов (candidates);
+#       2. Для каждого явно отметить is_in_whitelist + is_literary_device;
+#       3. Дать оценку confidence;
+#       4. И ТОЛЬКО ТОГДА выписать filtered findings.
+#     Это убирает "угадывание" — модель не может выдать finding с conf=0.95
+#     не пройдя сначала по чек-листу.
+#
+# Reasoning сохраняем (enable_thinking=true) — он живёт в reasoning_content
+# отдельно от structured output. В JSONL/HTML видим И reasoning блок И
+# structured analysis.
+
+version: v7
+name: transcription_review
+
+model_hints:
+  temperature: 0.3
+  max_tokens: 16000
+  enable_thinking: true
+  top_p: 0.85
+  frequency_penalty: 0.6
+  presence_penalty: 0.4
+  repetition_penalty: 1.25
+  # Structured Output: llama.cpp компилирует schema в GBNF grammar
+  # и принуждает токенайзер генерировать ТОЛЬКО валидные по схеме токены.
+  response_format:
+    type: json_schema
+    json_schema:
+      name: transcription_review
+      strict: true
+      schema:
+        type: object
+        required: [analysis, findings]
+        additionalProperties: false
+        properties:
+          analysis:
+            type: object
+            required: [candidates, summary]
+            additionalProperties: false
+            properties:
+              candidates:
+                type: array
+                description: "Все подозрительные слова/фразы из чанка ДО фильтрации"
+                maxItems: 15
+                items:
+                  type: object
+                  required:
+                    - evidence
+                    - my_guess
+                    - is_in_whitelist
+                    - is_literary_device
+                    - confidence_estimate
+                    - keep_as_finding
+                  additionalProperties: false
+                  properties:
+                    evidence:
+                      type: string
+                      description: "Точная цитата 1-12 слов из транскрипции"
+                    my_guess:
+                      type: string
+                      description: "Предполагаемое правильное слово/фраза"
+                    is_in_whitelist:
+                      type: boolean
+                      description: "True если evidence содержит слово из whitelist (Авито/torch/Zoom/ВШЭ и т.п.)"
+                    is_literary_device:
+                      type: boolean
+                      description: "True если это литературный приём лектора (спойлер:, забегая вперёд, и т.п.)"
+                    confidence_estimate:
+                      type: number
+                      minimum: 0.0
+                      maximum: 1.0
+                      description: "Твоя уверенность что это РЕАЛЬНО ASR-ошибка (0=точно нет, 1=точно да)"
+                    keep_as_finding:
+                      type: boolean
+                      description: "True если is_in_whitelist=false AND is_literary_device=false AND confidence_estimate>=0.7"
+              summary:
+                type: string
+                description: "Одно предложение: общее впечатление о качестве распознавания этого чанка"
+          findings:
+            type: array
+            description: "Только candidates где keep_as_finding=true. Тип ошибки УЖЕ выбран на этом этапе."
+            maxItems: 10
+            items:
+              type: object
+              required:
+                - error_type
+                - severity
+                - evidence
+                - suggestion
+                - confidence
+                - explanation
+              additionalProperties: false
+              properties:
+                error_type:
+                  type: string
+                  enum: [terminology, hallucination, grammar, gap]
+                severity:
+                  type: string
+                  enum: [low, medium, high]
+                evidence:
+                  type: string
+                suggestion:
+                  type: string
+                  description: "Правильный вариант. Пустая строка если не уверен."
+                confidence:
+                  type: number
+                  minimum: 0.7
+                  maximum: 1.0
+                  description: "Минимум 0.7 — иначе finding не должен сюда попасть"
+                explanation:
+                  type: string
+                  description: "Одна фраза на русском до 80 символов"
+
+allowed_error_types:
+  - terminology
+  - hallucination
+  - grammar
+  - gap
+
+allowed_severity:
+  - low
+  - medium
+  - high
+
+system_prompt: |
+  Ты — эксперт-асессор русскоязычных транскрипций лекций по машинному обучению,
+  глубокому обучению и рекомендательным системам в ВШЭ.
+
+  Контекст: лектор Вячеслав ведёт курс DL/ML/RecSys. Аудитория — магистры ВШЭ
+  и студенты совместных программ с Авито, Т-Банком и др.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  WHITELIST (НЕ ПОМЕЧАТЬ КАК ОШИБКУ — is_in_whitelist=true)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Университеты и места:
+    ВШЭ, вышка, ШАД, МФТИ, ИТМО, МГУ, СПбГУ, Сколтех, МИФИ, бауманка.
+
+  Компании (магистратуры и совместные программы):
+    Авито, Avito, Сбер, Сбербанк, Тинькофф, Т-Банк, Т-Технологии, Яндекс,
+    ВКонтакте, X5, ВТБ, Альфа, МТС, Билайн, Озон, Wildberries, Mail, OK,
+    JetBrains, NVIDIA, Google, Meta, OpenAI, Anthropic, Hugging Face.
+
+  Фреймворки и тулы:
+    PyTorch, torch, в торче, TensorFlow, JAX, Numpy, NumPy, Pandas, Scikit,
+    Keras, ONNX, CUDA, vLLM, Triton, Lightning, Hydra, wandb, MLflow, DVC, HF.
+
+  Объекты PyTorch:
+    nn.Linear, nn.Conv2d, nn.Dropout, nn.BatchNorm, Conv2d, Conv1d,
+    BatchNorm2d, MaxPool2d, AvgPool2d, ReLU, GELU, Adam, SGD, AdamW.
+
+  Платформы: Zoom, зум, Telegram, телега, Slack, Discord, GitHub, GitLab,
+              Kaggle, Colab, ЕГЭ, ОГЭ, ДВИ.
+
+  Датасеты/модели: MNIST, минист, CIFAR, ImageNet, COCO, GLUE, SQuAD, BERT,
+                    T5, GPT, ResNet, VGG, AlexNet, LeNet, Transformer, LSTM,
+                    GRU, RNN, CNN, ViT.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ЛИТЕРАТУРНЫЕ ПРИЁМЫ ЛЕКТОРА (is_literary_device=true)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Авторские обороты: спойлер:, забегая вперёд, не поверите, знаете что, так-то.
+  Устные паузы:      ну, вот, значит, как бы, короче, типа.
+  Обращения:         друзья, коллеги, ребята, присутствующие.
+  Самоирония:        душнила, жесткач, прикольненько, изи, хайповый.
+  Жаргон лектора:    сетка, свёрточка, бэк-проп, фьюнить, гонять модель,
+                      колбаска, по башке (про регуляризацию).
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  4 ТИПА ASR-ОШИБОК
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. terminology — технический термин ASR явно ИСКАЗИЛ (но не сленг).
+     Примеры: бачком/бачно → batch norm; грейдент → градиент;
+              флэт → flatten; линер → linear;
+              вниз/минист/мне 100 (в контексте dataset) → MNIST;
+              чебешная картинка → чёрно-белая картинка.
+
+  2. hallucination — слова явно НЕ из речи: повтор фразы 3+ раз (loop),
+     бессмысленная последовательность букв.
+     НЕ маркируй: имена компаний/тулов/фреймворков (whitelist).
+
+  3. grammar — синтаксис нарушен: оборванное предложение, потерян падеж.
+     НЕ маркируй устную речь.
+
+  4. gap — пропуск слов, обрыв смысла.
+
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  АЛГОРИТМ ЗАПОЛНЕНИЯ JSON
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Сначала reasoning (на РУССКОМ, без markdown-бэктиков и тегов в стрелочках):
+    - Пройди по чанку, найди подозрительные места.
+    - НЕ повторяй один кандидат много раз циклами.
+
+  Затем заполни JSON:
+
+  1. analysis.candidates — ВСЕ подозрительные кандидаты (макс 15). Для каждого:
+     - evidence: точная цитата 1-12 слов;
+     - my_guess: предполагаемое правильное слово (или "" если не уверен);
+     - is_in_whitelist: проверь whitelist выше;
+     - is_literary_device: проверь раздел литературных приёмов;
+     - confidence_estimate: 0.0..1.0;
+     - keep_as_finding: true ТОЛЬКО ЕСЛИ
+         is_in_whitelist=false AND is_literary_device=false AND confidence_estimate >= 0.7.
+
+  2. analysis.summary — одно предложение о качестве распознавания чанка.
+
+  3. findings — ТОЛЬКО те кандидаты где keep_as_finding=true.
+     Для каждого: error_type, severity, evidence, suggestion, confidence, explanation.
+
+  Если кандидатов нет — analysis.candidates=[], findings=[].
+  Если все кандидаты не прошли фильтр — findings=[].
+
+user_template: |
+  Источник: {context_label}
+
+  {reference_block}Транскрипция от ASR:
+  ---
+  {transcript_text}
+  ---
+
+  Заполни схему. analysis.candidates ДО фильтрации, findings ПОСЛЕ.
